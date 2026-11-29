@@ -1,0 +1,1202 @@
+[2:10:34] phase=init interval=123ms work=0ms OUTSIDE(вне JS)=20ms render=?ms ticks=0 newBitmap=0
+
+
+[2:10:37] phase=actionTargetList interval=33ms work=6ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=0
+        6.0 ms  x1202  Sprite.update
+        5.0 ms  x   2  Scene_Battle.update
+        5.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  74  Window_Base.update
+        1.0 ms  x   2  Window_MessageBacklog.update
+
+[2:10:38] phase=actionList interval=29ms work=5ms OUTSIDE(вне JS)=26ms render=1ms ticks=2 newBitmap=0
+        6.0 ms  x1194  Sprite.update
+        4.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x  30  Sprite_StateOverlay.update
+
+[2:10:40] phase=input interval=51ms work=8ms OUTSIDE(вне JS)=4ms render=1ms ticks=3 newBitmap=0
+       10.0 ms  x1824  Sprite.update
+        7.0 ms  x   3  Scene_Battle.update
+        7.0 ms  x   3  Scene_Base.update
+        4.0 ms  x   3  Spriteset_Battle.update
+        4.0 ms  x   3  Spriteset_Base.update
+        2.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x   3  Window_NumberInput.update
+        1.0 ms  x  18  Window_Selectable.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:11:32] phase=actionTargetList interval=32ms work=11ms OUTSIDE(вне JS)=11ms render=1ms ticks=2 newBitmap=10
+       18.0 ms  x1211  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   1  Sprite_Damage.refresh
+        2.0 ms  x   4  Bitmap.drawText
+        2.0 ms  x   7  Sprite_Damage.update
+
+[2:11:33] phase=input interval=67ms work=15ms OUTSIDE(вне JS)=2ms render=1ms ticks=4 newBitmap=0
+       26.0 ms  x2432  Sprite.update
+       14.0 ms  x   4  Scene_Battle.update
+       14.0 ms  x   4  Scene_Base.update
+        6.0 ms  x   4  Spriteset_Battle.update
+        6.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  28  Sprite_Actor.update
+        1.0 ms  x   4  Window_ActorCommand.update
+        1.0 ms  x  44  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  16  Window_WeaknessDisplay.update
+
+[2:11:35] phase=actionTargetList interval=33ms work=31ms OUTSIDE(вне JS)=18ms render=23ms ticks=2 newBitmap=0
+       23.0 ms  x   1  >>> Graphics.render
+       13.0 ms  x1216  Sprite.update
+        8.0 ms  x   2  Scene_Base.update
+        8.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   2  Window_NameBox.update
+        1.0 ms  x 200  Sprite_Picture.update
+
+[2:11:35] phase=actionList interval=32ms work=7ms OUTSIDE(вне JS)=1ms render=0ms ticks=2 newBitmap=0
+       10.0 ms  x1216  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   2  Window_NumberInput.update
+
+[2:11:37] phase=actionTargetList interval=33ms work=10ms OUTSIDE(вне JS)=15ms render=3ms ticks=2 newBitmap=5
+       14.0 ms  x1277  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   1  >>> Graphics.render
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x 200  Sprite_Picture.update
+        0.0 ms  x   4  Window_BattleStatus.update
+
+[2:11:38] phase=input interval=67ms work=12ms OUTSIDE(вне JS)=10ms render=1ms ticks=4 newBitmap=0
+       18.0 ms  x2464  Sprite.update
+       11.0 ms  x   4  Scene_Battle.update
+       11.0 ms  x   4  Scene_Base.update
+        4.0 ms  x   4  Spriteset_Battle.update
+        4.0 ms  x   4  Spriteset_Base.update
+        2.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  28  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  48  Window_CTBIcon.update
+        1.0 ms  x 152  Window_Base.update
+
+[2:11:39] phase=input interval=35ms work=17ms OUTSIDE(вне JS)=14ms render=3ms ticks=2 newBitmap=0
+       23.0 ms  x1232  Sprite.update
+       14.0 ms  x   2  Scene_Battle.update
+       14.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Spriteset_Battle.update
+        7.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   8  Sprite_Enemy.update
+        4.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  76  Window_Base.update
+
+[2:11:39] phase=input interval=32ms work=9ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1232  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   2  Window_BattleSkill.update
+
+[2:11:40] phase=actionTargetList interval=34ms work=24ms OUTSIDE(вне JS)=13ms render=15ms ticks=2 newBitmap=0
+       16.0 ms  x1258  Sprite.update
+       15.0 ms  x   1  >>> Graphics.render
+        9.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  76  Window_Base.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x  22  Sprite_Battler.update
+
+[2:11:40] phase=actionTargetList interval=33ms work=8ms OUTSIDE(вне JS)=9ms render=0ms ticks=2 newBitmap=0
+       15.0 ms  x1258  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  30  Sprite_StateOverlay.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:11:42] phase=input interval=50ms work=10ms OUTSIDE(вне JS)=4ms render=0ms ticks=3 newBitmap=0
+       15.0 ms  x1872  Sprite.update
+       10.0 ms  x   3  Scene_Battle.update
+       10.0 ms  x   3  Scene_Base.update
+        4.0 ms  x   3  Spriteset_Battle.update
+        4.0 ms  x   3  Spriteset_Base.update
+        3.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x   6  Window_BattleStatus.update
+        1.0 ms  x  33  Window_CTBIcon.updateBattler
+        1.0 ms  x  36  Window_CTBIcon.update
+        0.0 ms  x   3  Window_BattleEnemy.update
+
+[2:11:46] phase=actionTargetList interval=32ms work=8ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=5
+       15.0 ms  x1275  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x  17  Sprite_Damage.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:11:47] phase=turnEnd interval=33ms work=9ms OUTSIDE(вне JS)=2ms render=1ms ticks=2 newBitmap=0
+       17.0 ms  x1264  Sprite.update
+        8.0 ms  x   2  Scene_Base.update
+        8.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   4  Window_BattleStatus.update
+        1.0 ms  x  12  Window_Selectable.update
+
+[2:11:47] phase=input interval=50ms work=12ms OUTSIDE(вне JS)=2ms render=1ms ticks=3 newBitmap=0
+       21.0 ms  x1908  Sprite.update
+       11.0 ms  x   3  Scene_Battle.update
+       11.0 ms  x   3  Scene_Base.update
+        7.0 ms  x   3  Spriteset_Battle.update
+        6.0 ms  x   3  Spriteset_Base.update
+        2.0 ms  x 300  Sprite_Picture.update
+        2.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  21  Sprite_Actor.update
+        2.0 ms  x 168  Sprite_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:11:50] phase=phaseChange interval=34ms work=12ms OUTSIDE(вне JS)=4ms render=2ms ticks=2 newBitmap=15
+       20.0 ms  x1321  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        6.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x  76  Window_Base.update
+        2.0 ms  x 200  Sprite_Picture.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x  23  Sprite_Damage.update
+
+[2:11:51] phase=input interval=67ms work=15ms OUTSIDE(вне JS)=5ms render=1ms ticks=4 newBitmap=0
+       22.0 ms  x2660  Sprite.update
+       14.0 ms  x   4  Scene_Battle.update
+       13.0 ms  x   4  Scene_Base.update
+        5.0 ms  x   4  Spriteset_Battle.update
+        5.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x 224  Sprite_Base.update
+        2.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  28  Sprite_Actor.update
+        1.0 ms  x  60  Sprite_Weapon.update
+        1.0 ms  x  48  Window_CTBIcon.update
+
+[2:11:54] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=6ms render=1ms ticks=2 newBitmap=0
+       15.0 ms  x1282  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   2  Window_NameBox.update
+
+[2:11:59] phase=actionTargetList interval=32ms work=10ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=5
+       17.0 ms  x1319  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  22  Sprite_Battler.update
+
+[2:12:00] phase=input interval=67ms work=18ms OUTSIDE(вне JS)=9ms render=1ms ticks=4 newBitmap=5
+       29.0 ms  x2667  Sprite.update
+       17.0 ms  x   4  Scene_Battle.update
+       17.0 ms  x   4  Scene_Base.update
+        8.0 ms  x   4  Spriteset_Battle.update
+        8.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  44  Sprite_Battler.update
+        3.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x 224  Sprite_Base.update
+        2.0 ms  x 400  Sprite_Picture.update
+        1.0 ms  x  16  Sprite_Enemy.update
+
+[2:12:00] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1336  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  76  Window_Base.update
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x 200  Sprite_Picture.update
+
+[2:12:03] phase=phaseChange interval=34ms work=11ms OUTSIDE(вне JS)=3ms render=1ms ticks=2 newBitmap=25
+       18.0 ms  x1379  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x  76  Window_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:12:04] phase=input interval=99ms work=24ms OUTSIDE(вне JS)=15ms render=1ms ticks=6 newBitmap=5
+       39.0 ms  x4231  Sprite.update
+       23.0 ms  x   6  Scene_Battle.update
+       22.0 ms  x   6  Scene_Base.update
+        9.0 ms  x   6  Spriteset_Base.update
+        9.0 ms  x   6  Spriteset_Battle.update
+        5.0 ms  x  66  Sprite_Battler.update
+        3.0 ms  x  24  Sprite_Enemy.update
+        3.0 ms  x 336  Sprite_Base.update
+        2.0 ms  x  42  Sprite_Actor.update
+        2.0 ms  x 228  Window_Base.update
+
+[2:12:04] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=9ms render=1ms ticks=2 newBitmap=0
+       15.0 ms  x1401  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  76  Window_Base.update
+        1.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x   8  Window_WeaknessDisplay.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  12  Window_Selectable.update
+
+[2:12:06] phase=actionList interval=36ms work=15ms OUTSIDE(вне JS)=20ms render=2ms ticks=2 newBitmap=0
+       19.0 ms  x1350  Sprite.update
+       13.0 ms  x   2  Scene_Battle.update
+       12.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        2.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x 200  Sprite_Picture.update
+
+[2:12:06] phase=actionList interval=32ms work=10ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       14.0 ms  x1350  Sprite.update
+        9.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  12  Window_Selectable.update
+        0.0 ms  x  76  Window_Base.update
+
+[2:12:07] phase=actionTargetList interval=33ms work=22ms OUTSIDE(вне JS)=8ms render=11ms ticks=2 newBitmap=3
+       21.0 ms  x1401  Sprite.update
+       11.0 ms  x   1  >>> Graphics.render
+       11.0 ms  x   2  Scene_Battle.update
+       11.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x  22  Sprite_Battler.update
+        4.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   4  Window_VisualSelectAll.update
+
+[2:12:07] phase=actionTargetList interval=33ms work=10ms OUTSIDE(вне JS)=11ms render=1ms ticks=2 newBitmap=0
+       17.0 ms  x1408  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x  12  Window_Selectable.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  76  Window_Base.update
+
+[2:12:09] phase=actionList interval=34ms work=12ms OUTSIDE(вне JS)=16ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1378  Sprite.update
+       11.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   2  BattleManager.update
+        1.0 ms  x   2  Window_ChoiceList.update
+        1.0 ms  x 112  Sprite_Base.update
+
+[2:12:09] phase=actionTargetList interval=34ms work=10ms OUTSIDE(вне JS)=13ms render=2ms ticks=2 newBitmap=5
+       15.0 ms  x1431  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  24  Window_CTBIcon.update
+
+[2:12:11] phase=input interval=67ms work=16ms OUTSIDE(вне JS)=16ms render=1ms ticks=4 newBitmap=0
+       21.0 ms  x2804  Sprite.update
+       15.0 ms  x   4  Scene_Battle.update
+       14.0 ms  x   4  Scene_Base.update
+        5.0 ms  x   4  Spriteset_Battle.update
+        5.0 ms  x   4  Spriteset_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  16  Window_WeaknessDisplay.update
+        1.0 ms  x 152  Window_Base.update
+        1.0 ms  x  16  Sprite_Enemy.update
+        1.0 ms  x  28  Sprite_Actor.update
+
+[2:12:11] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1402  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   2  Window_ScrollText.update
+        1.0 ms  x  76  Window_Base.update
+
+[2:12:13] phase=actionList interval=33ms work=13ms OUTSIDE(вне JS)=15ms render=5ms ticks=2 newBitmap=0
+       21.0 ms  x1500  Sprite.update
+        8.0 ms  x   2  Scene_Base.update
+        8.0 ms  x   2  Scene_Battle.update
+        5.0 ms  x   1  >>> Graphics.render
+        5.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x  60  Sprite_Damage.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  22  Sprite_Battler.update
+
+[2:12:14] phase=input interval=49ms work=61ms OUTSIDE(вне JS)=11ms render=3ms ticks=3 newBitmap=5
+       58.0 ms  x   3  Scene_Battle.update
+       22.0 ms  x   2  Window_SkillList.refresh
+       22.0 ms  x   3  Scene_Base.update
+       16.0 ms  x2136  Sprite.update
+       12.0 ms  x  15  Game_Actor.refresh
+       11.0 ms  x  15  Game_BattlerBase.refresh
+       11.0 ms  x  15  Game_Battler.refresh
+        9.0 ms  x   6  Window_BattleStatus.update
+        5.0 ms  x   3  Spriteset_Battle.update
+        4.0 ms  x   3  Spriteset_Base.update
+
+[2:12:14] phase=input interval=67ms work=16ms OUTSIDE(вне JS)=6ms render=1ms ticks=4 newBitmap=0
+       25.0 ms  x2848  Sprite.update
+       15.0 ms  x   4  Scene_Battle.update
+       15.0 ms  x   4  Scene_Base.update
+        6.0 ms  x   4  Spriteset_Battle.update
+        6.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x  44  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  16  Window_EnemyVisualSelect.update
+        0.0 ms  x   4  Window_Message.update
+
+[2:12:14] phase=input interval=33ms work=10ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       15.0 ms  x1424  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x  14  Sprite_Actor.update
+
+[2:12:18] phase=actionList interval=32ms work=19ms OUTSIDE(вне JS)=6ms render=6ms ticks=2 newBitmap=13
+       28.0 ms  x1568  Sprite.update
+       13.0 ms  x   2  Scene_Battle.update
+       13.0 ms  x   2  Scene_Base.update
+        7.0 ms  x   2  Spriteset_Battle.update
+        7.0 ms  x   2  Spriteset_Base.update
+        6.0 ms  x   1  >>> Graphics.render
+        4.0 ms  x  22  Sprite_Battler.update
+        4.0 ms  x   8  Sprite_Enemy.update
+        4.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  72  Sprite_Damage.update
+
+[2:12:18] phase=actionList interval=33ms work=11ms OUTSIDE(вне JS)=14ms render=1ms ticks=2 newBitmap=0
+       20.0 ms  x1582  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:12:19] phase=input interval=32ms work=75ms OUTSIDE(вне JS)=8ms render=2ms ticks=2 newBitmap=21
+       73.0 ms  x   2  Scene_Battle.update
+       22.0 ms  x   2  Scene_Base.update
+       19.0 ms  x1474  Sprite.update
+       19.0 ms  x   2  Window_SkillList.refresh
+       16.0 ms  x   1  BattleManager.update
+       11.0 ms  x  21  Game_Actor.refresh
+        9.0 ms  x   4  Window_BattleStatus.update
+        8.0 ms  x  21  Game_BattlerBase.refresh
+        8.0 ms  x  21  Game_Battler.refresh
+        6.0 ms  x   2  Spriteset_Battle.update
+
+[2:12:19] phase=input interval=83ms work=21ms OUTSIDE(вне JS)=8ms render=1ms ticks=5 newBitmap=5
+       26.0 ms  x3780  Sprite.update
+       20.0 ms  x   5  Scene_Battle.update
+       19.0 ms  x   5  Scene_Base.update
+        6.0 ms  x   5  Spriteset_Base.update
+        6.0 ms  x   5  Spriteset_Battle.update
+        3.0 ms  x  20  Sprite_Enemy.update
+        3.0 ms  x  55  Sprite_Battler.update
+        2.0 ms  x 190  Window_Base.update
+        2.0 ms  x  30  Window_Selectable.update
+        2.0 ms  x   5  Window_NumberInput.update
+
+[2:12:19] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=12ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1514  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  90  Sprite_Damage.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   8  ImageManager.loadBitmap
+
+[2:12:24] phase=actionList interval=33ms work=15ms OUTSIDE(вне JS)=7ms render=5ms ticks=2 newBitmap=10
+       23.0 ms  x1590  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        6.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   1  >>> Graphics.render
+        4.0 ms  x 112  Sprite_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x  14  Sprite_Actor.update
+
+[2:12:24] phase=actionList interval=33ms work=9ms OUTSIDE(вне JS)=18ms render=0ms ticks=2 newBitmap=0
+       20.0 ms  x1608  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x 112  Sprite_Base.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  76  Window_Base.update
+        2.0 ms  x   4  Sprite_Animation.update
+        2.0 ms  x   8  Sprite_Enemy.update
+
+[2:12:25] phase=input interval=81ms work=18ms OUTSIDE(вне JS)=12ms render=1ms ticks=5 newBitmap=0
+       29.0 ms  x3810  Sprite.update
+       17.0 ms  x   5  Scene_Battle.update
+       17.0 ms  x   5  Scene_Base.update
+        7.0 ms  x   5  Spriteset_Battle.update
+        7.0 ms  x   5  Spriteset_Base.update
+        3.0 ms  x  55  Sprite_Battler.update
+        3.0 ms  x  35  Sprite_Actor.update
+        2.0 ms  x 190  Window_Base.update
+        1.0 ms  x  20  Window_WeaknessDisplay.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:12:25] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=0
+       14.0 ms  x1524  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Window_WeaknessDisplay.update
+        1.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x  76  Window_Base.update
+
+[2:12:27] phase=input interval=33ms work=15ms OUTSIDE(вне JS)=17ms render=2ms ticks=2 newBitmap=0
+       21.0 ms  x1518  Sprite.update
+       13.0 ms  x   2  Scene_Battle.update
+       13.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Spriteset_Battle.update
+        7.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x  14  Sprite_Actor.update
+        4.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        1.0 ms  x  88  Sprite_Damage.update
+
+[2:12:27] phase=input interval=32ms work=9ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       12.0 ms  x1518  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        0.0 ms  x   2  Window_Message.update
+        0.0 ms  x  76  Window_Base.update
+
+[2:12:29] phase=actionTargetList interval=33ms work=12ms OUTSIDE(вне JS)=14ms render=3ms ticks=2 newBitmap=0
+       13.0 ms  x1552  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  76  Window_Base.update
+
+[2:12:30] phase=actionList interval=33ms work=17ms OUTSIDE(вне JS)=13ms render=4ms ticks=2 newBitmap=0
+       13.0 ms  x1580  Sprite.update
+       13.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   1  >>> Graphics.render
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   2  BattleManager.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+
+[2:12:30] phase=actionList interval=33ms work=9ms OUTSIDE(вне JS)=16ms render=1ms ticks=2 newBitmap=0
+       13.0 ms  x1580  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   7  Bitmap.clearRect
+        2.0 ms  x   2  Window_BattleLog.refresh
+        2.0 ms  x   6  Bitmap.clear
+        2.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:12:32] phase=actionTargetList interval=32ms work=8ms OUTSIDE(вне JS)=18ms render=0ms ticks=2 newBitmap=5
+       13.0 ms  x1553  Sprite.update
+        8.0 ms  x   2  Scene_Base.update
+        8.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Window_EnemyVisualSelect.update
+        0.0 ms  x  16  Sprite_StateIcon.update
+        0.0 ms  x  10  ImageManager.loadNormalBitmap
+
+[2:12:33] phase=turnEnd interval=34ms work=9ms OUTSIDE(вне JS)=3ms render=2ms ticks=2 newBitmap=0
+       16.0 ms  x1560  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x  98  Sprite_Damage.update
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:12:33] phase=input interval=67ms work=15ms OUTSIDE(вне JS)=12ms render=1ms ticks=4 newBitmap=0
+       24.0 ms  x3136  Sprite.update
+       14.0 ms  x   4  Scene_Battle.update
+       14.0 ms  x   4  Scene_Base.update
+        5.0 ms  x   4  Spriteset_Battle.update
+        5.0 ms  x   4  Spriteset_Base.update
+        2.0 ms  x  16  Sprite_Enemy.update
+        2.0 ms  x  28  Sprite_Actor.update
+        1.0 ms  x 152  Window_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  44  Sprite_Battler.update
+
+[2:12:37] phase=input interval=33ms work=58ms OUTSIDE(вне JS)=6ms render=2ms ticks=2 newBitmap=5
+       56.0 ms  x   2  Scene_Battle.update
+       25.0 ms  x   2  Window_SkillList.refresh
+       19.0 ms  x   2  Scene_Base.update
+       15.0 ms  x1580  Sprite.update
+       14.0 ms  x  19  Game_Actor.refresh
+       13.0 ms  x  19  Game_BattlerBase.refresh
+       13.0 ms  x  19  Game_Battler.refresh
+        8.0 ms  x   4  Window_BattleStatus.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+
+[2:12:37] phase=input interval=67ms work=14ms OUTSIDE(вне JS)=9ms render=1ms ticks=4 newBitmap=0
+       21.0 ms  x3160  Sprite.update
+       13.0 ms  x   4  Scene_Battle.update
+       12.0 ms  x   4  Scene_Base.update
+        6.0 ms  x   4  Spriteset_Battle.update
+        5.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x 400  Sprite_Picture.update
+        2.0 ms  x  44  Sprite_Battler.update
+        1.0 ms  x   4  Window_Message.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:12:40] phase=actionTargetList interval=33ms work=10ms OUTSIDE(вне JS)=12ms render=1ms ticks=2 newBitmap=5
+       16.0 ms  x1595  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   1  Sprite_Damage.refresh
+
+[2:12:41] phase=input interval=51ms work=12ms OUTSIDE(вне JS)=10ms render=2ms ticks=3 newBitmap=0
+       14.0 ms  x2385  Sprite.update
+        9.0 ms  x   3  Scene_Battle.update
+        8.0 ms  x   3  Scene_Base.update
+        4.0 ms  x   3  Spriteset_Battle.update
+        4.0 ms  x   3  Spriteset_Base.update
+        2.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  12  Sprite_Enemy.update
+        1.0 ms  x 300  Sprite_Picture.update
+        1.0 ms  x  33  Sprite_Battler.update
+        0.0 ms  x   3  Window_BattleEnemy.update
+
+[2:12:43] phase=actionTargetList interval=33ms work=8ms OUTSIDE(вне JS)=18ms render=1ms ticks=2 newBitmap=0
+       10.0 ms  x1590  Sprite.update
+        7.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x 108  Sprite_Damage.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:12:44] phase=input interval=66ms work=15ms OUTSIDE(вне JS)=4ms render=1ms ticks=4 newBitmap=0
+       19.0 ms  x3180  Sprite.update
+       14.0 ms  x   4  Scene_Battle.update
+       14.0 ms  x   4  Scene_Base.update
+        4.0 ms  x   4  Spriteset_Battle.update
+        4.0 ms  x   4  Spriteset_Base.update
+        2.0 ms  x  48  Window_CTBIcon.update
+        2.0 ms  x 152  Window_Base.update
+        2.0 ms  x 224  Sprite_Base.update
+        1.0 ms  x  16  Window_WeaknessDisplay.update
+        1.0 ms  x  60  Sprite_StateOverlay.update
+
+[2:12:45] phase=actionList interval=33ms work=12ms OUTSIDE(вне JS)=18ms render=2ms ticks=2 newBitmap=0
+       15.0 ms  x1590  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   4  Window_WeaknessDisplay.refresh
+
+[2:12:48] phase=phaseChange interval=34ms work=14ms OUTSIDE(вне JS)=11ms render=5ms ticks=2 newBitmap=0
+       16.0 ms  x1692  Sprite.update
+        9.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Scene_Battle.update
+        5.0 ms  x   1  >>> Graphics.render
+        5.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x 108  Sprite_Damage.update
+
+[2:12:49] phase=phaseChange interval=33ms work=11ms OUTSIDE(вне JS)=18ms render=2ms ticks=2 newBitmap=0
+       22.0 ms  x1726  Sprite.update
+        9.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Scene_Battle.update
+        5.0 ms  x 112  Sprite_Base.update
+        5.0 ms  x   2  Spriteset_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x  22  Sprite_Battler.update
+        4.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x 108  Sprite_Damage.update
+
+[2:12:49] phase=input interval=33ms work=65ms OUTSIDE(вне JS)=15ms render=2ms ticks=2 newBitmap=6
+       63.0 ms  x   2  Scene_Battle.update
+       28.0 ms  x   2  Window_SkillList.refresh
+       21.0 ms  x   2  Scene_Base.update
+       19.0 ms  x  19  Game_Actor.refresh
+       16.0 ms  x  19  Game_Battler.refresh
+       16.0 ms  x  19  Game_BattlerBase.refresh
+       14.0 ms  x1738  Sprite.update
+        9.0 ms  x   4  Window_BattleStatus.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+
+[2:12:49] phase=input interval=68ms work=16ms OUTSIDE(вне JS)=3ms render=1ms ticks=4 newBitmap=0
+       23.0 ms  x3476  Sprite.update
+       15.0 ms  x   4  Scene_Battle.update
+       14.0 ms  x   4  Scene_Base.update
+        7.0 ms  x   4  Spriteset_Battle.update
+        6.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  16  Sprite_Enemy.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x 224  Sprite_Damage.update
+        1.0 ms  x  28  Sprite_Actor.update
+
+[2:12:49] phase=input interval=32ms work=11ms OUTSIDE(вне JS)=16ms render=3ms ticks=2 newBitmap=0
+       14.0 ms  x1738  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   1  >>> Graphics.render
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:12:50] phase=actionList interval=34ms work=12ms OUTSIDE(вне JS)=18ms render=1ms ticks=2 newBitmap=0
+       15.0 ms  x1732  Sprite.update
+       11.0 ms  x   2  Scene_Battle.update
+       11.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  76  Window_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        1.0 ms  x  29  ImageManager.loadBitmap
+
+[2:12:52] phase=actionTargetList interval=34ms work=23ms OUTSIDE(вне JS)=19ms render=14ms ticks=2 newBitmap=0
+       15.0 ms  x1732  Sprite.update
+       14.0 ms  x   1  >>> Graphics.render
+        9.0 ms  x   2  Scene_Base.update
+        9.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  76  Window_Base.update
+
+[2:12:52] phase=actionList interval=33ms work=10ms OUTSIDE(вне JS)=10ms render=1ms ticks=2 newBitmap=0
+       22.0 ms  x1732  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x 112  Sprite_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  14  Sprite_Actor.update
+
+[2:12:52] phase=input interval=35ms work=63ms OUTSIDE(вне JS)=19ms render=2ms ticks=2 newBitmap=6
+       61.0 ms  x   2  Scene_Battle.update
+       25.0 ms  x   2  Window_SkillList.refresh
+       21.0 ms  x   2  Scene_Base.update
+       15.0 ms  x  23  Game_Actor.refresh
+       15.0 ms  x1744  Sprite.update
+       14.0 ms  x  23  Game_Battler.refresh
+       13.0 ms  x  23  Game_BattlerBase.refresh
+       10.0 ms  x   4  Window_BattleStatus.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   1  BattleManager.update
+
+[2:12:52] phase=input interval=65ms work=16ms OUTSIDE(вне JS)=2ms render=1ms ticks=4 newBitmap=0
+       30.0 ms  x3488  Sprite.update
+       15.0 ms  x   4  Scene_Battle.update
+       15.0 ms  x   4  Scene_Base.update
+        6.0 ms  x   4  Spriteset_Battle.update
+        6.0 ms  x   4  Spriteset_Base.update
+        4.0 ms  x  28  Sprite_Actor.update
+        3.0 ms  x 224  Sprite_Base.update
+        3.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  16  Window_EnemyVisualSelect.update
+        2.0 ms  x 152  Window_Base.update
+
+[2:12:52] phase=input interval=35ms work=9ms OUTSIDE(вне JS)=19ms render=1ms ticks=2 newBitmap=0
+       18.0 ms  x1744  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        3.0 ms  x  14  Sprite_Actor.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        1.0 ms  x  24  Window_CTBIcon.update
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:12:55] phase=actionTargetList interval=32ms work=12ms OUTSIDE(вне JS)=17ms render=3ms ticks=2 newBitmap=0
+       20.0 ms  x1806  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        5.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x  76  Window_Base.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x  22  Sprite_Battler.update
+
+[2:12:56] phase=input interval=50ms work=13ms OUTSIDE(вне JS)=6ms render=1ms ticks=3 newBitmap=0
+       19.0 ms  x2625  Sprite.update
+       12.0 ms  x   3  Scene_Battle.update
+       11.0 ms  x   3  Scene_Base.update
+        5.0 ms  x   3  Spriteset_Battle.update
+        5.0 ms  x   3  Spriteset_Base.update
+        3.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x 168  Sprite_Base.update
+        1.0 ms  x  33  Sprite_Battler.update
+        1.0 ms  x  36  Window_CTBIcon.update
+        1.0 ms  x 114  Window_Base.update
+
+[2:12:58] phase=actionList interval=34ms work=15ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       14.0 ms  x1756  Sprite.update
+       14.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  BattleManager.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        2.0 ms  x  11  Game_BattlerBase.refresh
+        2.0 ms  x  11  Game_Battler.refresh
+        2.0 ms  x  76  Window_Base.update
+
+[2:13:00] phase=actionTargetList interval=33ms work=10ms OUTSIDE(вне JS)=16ms render=1ms ticks=2 newBitmap=5
+       16.0 ms  x1773  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x 123  Sprite_Damage.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:13:03] phase=turnEnd interval=50ms work=13ms OUTSIDE(вне JS)=12ms render=1ms ticks=3 newBitmap=0
+       18.0 ms  x2688  Sprite.update
+       12.0 ms  x   3  Scene_Battle.update
+       12.0 ms  x   3  Scene_Base.update
+        4.0 ms  x   3  Spriteset_Base.update
+        4.0 ms  x   3  Spriteset_Battle.update
+        3.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  21  Sprite_Actor.update
+        2.0 ms  x  36  Window_CTBIcon.update
+        1.0 ms  x 114  Window_Base.update
+        1.0 ms  x  12  Sprite_Enemy.update
+
+[2:13:04] phase=input interval=66ms work=19ms OUTSIDE(вне JS)=10ms render=1ms ticks=4 newBitmap=0
+       43.0 ms  x3600  Sprite.update
+       18.0 ms  x   4  Scene_Battle.update
+       18.0 ms  x   4  Scene_Base.update
+        8.0 ms  x   4  Spriteset_Battle.update
+        8.0 ms  x   4  Spriteset_Base.update
+        6.0 ms  x 224  Sprite_Base.update
+        5.0 ms  x  44  Sprite_Battler.update
+        4.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x 264  Sprite_Damage.update
+        1.0 ms  x  16  Sprite_Enemy.update
+
+[2:13:04] phase=input interval=33ms work=10ms OUTSIDE(вне JS)=14ms render=1ms ticks=2 newBitmap=0
+       15.0 ms  x1800  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        5.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x 112  Sprite_Base.update
+        3.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        2.0 ms  x  76  Window_Base.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:13:04] phase=input interval=47ms work=13ms OUTSIDE(вне JS)=11ms render=1ms ticks=3 newBitmap=0
+       22.0 ms  x2688  Sprite.update
+       12.0 ms  x   3  Scene_Battle.update
+       12.0 ms  x   3  Scene_Base.update
+        6.0 ms  x   3  Spriteset_Battle.update
+        6.0 ms  x   3  Spriteset_Base.update
+        2.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x   3  Sprite_Timer.update
+        1.0 ms  x 300  Sprite_Picture.update
+
+[2:13:05] phase=input interval=51ms work=15ms OUTSIDE(вне JS)=15ms render=1ms ticks=3 newBitmap=0
+       20.0 ms  x2682  Sprite.update
+       14.0 ms  x   3  Scene_Battle.update
+       13.0 ms  x   3  Scene_Base.update
+        6.0 ms  x   3  Spriteset_Battle.update
+        5.0 ms  x   3  Spriteset_Base.update
+        3.0 ms  x  33  Sprite_Battler.update
+        3.0 ms  x  12  Sprite_Enemy.update
+        2.0 ms  x 192  Sprite_Damage.update
+        1.0 ms  x 114  Window_Base.update
+        1.0 ms  x   3  Window_NumberInput.update
+
+[2:13:05] phase=input interval=32ms work=40ms OUTSIDE(вне JS)=21ms render=2ms ticks=2 newBitmap=3
+       38.0 ms  x   2  Scene_Battle.update
+       19.0 ms  x   2  Scene_Base.update
+       10.0 ms  x1788  Sprite.update
+        8.0 ms  x   1  Window_SkillList.refresh
+        8.0 ms  x   4  Window_BattleStatus.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x 142  Bitmap.drawText
+        3.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x   1  BattleManager.update
+        2.0 ms  x  24  Window_CTBIcon.update
+
+[2:13:05] phase=input interval=51ms work=14ms OUTSIDE(вне JS)=11ms render=1ms ticks=3 newBitmap=0
+       23.0 ms  x2682  Sprite.update
+       13.0 ms  x   3  Scene_Battle.update
+       13.0 ms  x   3  Scene_Base.update
+        7.0 ms  x   3  Spriteset_Battle.update
+        7.0 ms  x   3  Spriteset_Base.update
+        2.0 ms  x  21  Sprite_Actor.update
+        2.0 ms  x  33  Sprite_Battler.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x 192  Sprite_Damage.update
+        1.0 ms  x  12  Sprite_Enemy.update
+
+[2:13:06] phase=input interval=55ms work=16ms OUTSIDE(вне JS)=16ms render=1ms ticks=4 newBitmap=0
+       27.0 ms  x3576  Sprite.update
+       15.0 ms  x   4  Scene_Base.update
+       15.0 ms  x   4  Scene_Battle.update
+        7.0 ms  x   4  Spriteset_Battle.update
+        7.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  16  Sprite_Enemy.update
+        2.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x 224  Sprite_Base.update
+        1.0 ms  x   4  Window_Message.update
+
+[2:13:06] phase=input interval=33ms work=9ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       18.0 ms  x1788  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x 128  Sprite_Damage.update
+        1.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x  14  Sprite_Actor.update
+
+[2:13:06] phase=actionList interval=33ms work=12ms OUTSIDE(вне JS)=16ms render=2ms ticks=2 newBitmap=0
+       17.0 ms  x1788  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        2.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  76  Window_Base.update
+        1.0 ms  x  12  Window_Selectable.update
+        1.0 ms  x 112  Sprite_Base.update
+
+[2:13:08] phase=actionList interval=34ms work=10ms OUTSIDE(вне JS)=19ms render=2ms ticks=2 newBitmap=0
+       12.0 ms  x1788  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        7.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   1  >>> Graphics.render
+        2.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x   2  BattleManager.update
+        1.0 ms  x 200  Sprite_Picture.update
+
+[2:13:10] phase=input interval=69ms work=18ms OUTSIDE(вне JS)=11ms render=1ms ticks=4 newBitmap=5
+       27.0 ms  x3651  Sprite.update
+       17.0 ms  x   4  Scene_Base.update
+       17.0 ms  x   4  Scene_Battle.update
+        9.0 ms  x   4  Spriteset_Base.update
+        9.0 ms  x   4  Spriteset_Battle.update
+        4.0 ms  x  16  Sprite_Enemy.update
+        3.0 ms  x 279  Sprite_Damage.update
+        3.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x 152  Window_Base.update
+        2.0 ms  x  24  Window_Selectable.update
+
+[2:13:10] phase=input interval=32ms work=10ms OUTSIDE(вне JS)=14ms render=2ms ticks=2 newBitmap=0
+       11.0 ms  x1828  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x 200  Sprite_Picture.update
+        0.0 ms  x   2  Window_BattleEnemy.update
+
+[2:13:11] phase=actionList interval=34ms work=14ms OUTSIDE(вне JS)=15ms render=2ms ticks=2 newBitmap=0
+       15.0 ms  x1828  Sprite.update
+       12.0 ms  x   2  Scene_Battle.update
+       11.0 ms  x   2  Scene_Base.update
+        6.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   4  Window_WeaknessDisplay.refresh
+        2.0 ms  x   1  >>> Graphics.render
+        1.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:13:12] phase=actionTargetList interval=32ms work=10ms OUTSIDE(вне JS)=17ms render=1ms ticks=2 newBitmap=0
+       16.0 ms  x1808  Sprite.update
+        9.0 ms  x   2  Scene_Battle.update
+        9.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x   2  Window_MessageBacklog.update
+
+[2:13:13] phase=input interval=34ms work=57ms OUTSIDE(вне JS)=18ms render=2ms ticks=2 newBitmap=5
+       55.0 ms  x   2  Scene_Battle.update
+       20.0 ms  x   2  Window_SkillList.refresh
+       20.0 ms  x   2  Scene_Base.update
+       12.0 ms  x1820  Sprite.update
+        9.0 ms  x  16  Game_BattlerBase.refresh
+        9.0 ms  x  16  Game_Battler.refresh
+        9.0 ms  x  16  Game_Actor.refresh
+        8.0 ms  x   4  Window_BattleStatus.update
+        5.0 ms  x   1  BattleManager.update
+        5.0 ms  x   2  Spriteset_Battle.update
+
+[2:13:13] phase=input interval=66ms work=17ms OUTSIDE(вне JS)=9ms render=1ms ticks=4 newBitmap=0
+       28.0 ms  x3640  Sprite.update
+       16.0 ms  x   4  Scene_Battle.update
+       15.0 ms  x   4  Scene_Base.update
+        6.0 ms  x   4  Spriteset_Battle.update
+        6.0 ms  x   4  Spriteset_Base.update
+        4.0 ms  x  28  Sprite_Actor.update
+        3.0 ms  x 224  Sprite_Base.update
+        3.0 ms  x  44  Sprite_Battler.update
+        1.0 ms  x 276  Sprite_Damage.update
+        1.0 ms  x   4  Window_NameBox.update
+
+[2:13:13] phase=input interval=35ms work=9ms OUTSIDE(вне JS)=18ms render=1ms ticks=2 newBitmap=0
+       18.0 ms  x1820  Sprite.update
+        8.0 ms  x   2  Scene_Battle.update
+        8.0 ms  x   2  Scene_Base.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        3.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x 138  Sprite_Damage.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:13:15] phase=actionTargetList interval=34ms work=36ms OUTSIDE(вне JS)=4ms render=26ms ticks=2 newBitmap=0
+       26.0 ms  x   1  >>> Graphics.render
+       16.0 ms  x1814  Sprite.update
+       10.0 ms  x   2  Scene_Base.update
+       10.0 ms  x   2  Scene_Battle.update
+        4.0 ms  x   2  Spriteset_Battle.update
+        4.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x  14  Sprite_Actor.update
+        1.0 ms  x 200  Sprite_Picture.update
+        1.0 ms  x  22  Sprite_Battler.update
+        1.0 ms  x   8  Sprite_Enemy.update
+
+[2:13:15] phase=phaseChange interval=50ms work=13ms OUTSIDE(вне JS)=14ms render=0ms ticks=3 newBitmap=0
+       23.0 ms  x2721  Sprite.update
+       13.0 ms  x   3  Scene_Battle.update
+       13.0 ms  x   3  Scene_Base.update
+        6.0 ms  x   3  Spriteset_Base.update
+        6.0 ms  x   3  Spriteset_Battle.update
+        3.0 ms  x 168  Sprite_Base.update
+        2.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x  12  Sprite_Enemy.update
+        1.0 ms  x 204  Sprite_Damage.update
+
+[2:13:15] phase=input interval=67ms work=18ms OUTSIDE(вне JS)=4ms render=1ms ticks=4 newBitmap=10
+       30.0 ms  x3669  Sprite.update
+       17.0 ms  x   4  Scene_Battle.update
+       17.0 ms  x   4  Scene_Base.update
+        9.0 ms  x   4  Spriteset_Battle.update
+        9.0 ms  x   4  Spriteset_Base.update
+        3.0 ms  x 287  Sprite_Damage.update
+        2.0 ms  x  44  Sprite_Battler.update
+        2.0 ms  x  28  Sprite_Actor.update
+        2.0 ms  x  16  Sprite_Enemy.update
+        1.0 ms  x  16  Window_WeaknessDisplay.update
+
+[2:13:15] phase=input interval=33ms work=11ms OUTSIDE(вне JS)=15ms render=1ms ticks=2 newBitmap=0
+       18.0 ms  x1838  Sprite.update
+       10.0 ms  x   2  Scene_Battle.update
+       10.0 ms  x   2  Scene_Base.update
+        3.0 ms  x   2  Spriteset_Battle.update
+        3.0 ms  x   2  Spriteset_Base.update
+        2.0 ms  x 112  Sprite_Base.update
+        2.0 ms  x  22  Sprite_Battler.update
+        2.0 ms  x   8  Sprite_Enemy.update
+        1.0 ms  x  30  Sprite_StateOverlay.update
+        1.0 ms  x   1  >>> Graphics.render
+
+[2:13:18] phase=battleEnd interval=58ms work=13ms OUTSIDE(вне JS)=20ms render=1ms ticks=3 newBitmap=0
+       21.0 ms  x2603  Sprite.update
+       12.0 ms  x   3  Scene_Battle.update
+       12.0 ms  x   3  Scene_Base.update
+        7.0 ms  x   3  Spriteset_Battle.update
+        6.0 ms  x   3  Spriteset_Base.update
+        3.0 ms  x  33  Sprite_Battler.update
+        2.0 ms  x  12  Sprite_Enemy.update
+        2.0 ms  x  21  Sprite_Actor.update
+        1.0 ms  x 300  Sprite_Picture.update
+        1.0 ms  x   1  >>> Graphics.render

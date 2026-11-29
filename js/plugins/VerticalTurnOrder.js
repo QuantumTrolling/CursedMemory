@@ -89,6 +89,19 @@ let _cloneVisualIndex = -1;
 let _cloneBattler = null;
 let _ctbCloneWindow = null;
 let _lastCloneShouldShow = false;
+let _cloneTick = 0;
+
+// Кэш очереди на один кадр (для методов иконок; раньше ctbTurnOrder()
+// вызывался по 3 раза на каждую иконку в каждом кадре)
+let _orderFrame = -1;
+let _orderCache = null;
+function turnOrder() {
+  if (_orderFrame !== Graphics.frameCount) {
+    _orderFrame = Graphics.frameCount;
+    _orderCache = BattleManager.ctbTurnOrder();
+  }
+  return _orderCache;
+}
 
 // ==================================================
 // ОТКЛЮЧАЕМ ВСТРОЕННУЮ БУКВУ YANFLY
@@ -137,6 +150,8 @@ Window_CTBIcon.prototype.createSideBar = function(fw, fh) {
 Window_CTBIcon.prototype.refreshSideBar = function() {
   if (!this._sideBar || !this._battler) return;
   const color = this._battler.isActor() ? ALLY_COLOR : ENEMY_COLOR;
+  if (this._sideBarColor === color) return;
+  this._sideBarColor = color;
   this._sideBar.bitmap.clear();
   this._sideBar.bitmap.fillAll(color);
 };
@@ -175,10 +190,13 @@ Window_CTBIcon.prototype.updateEnemyLabel = function() {
   this.createLabelSprite();
   const letter = this._battler._letter;
   const bitmap = this._labelSprite.bitmap;
-  // Обновляем размер шрифта на случай изменения параметра
-  bitmap.fontSize = LETTER_FONT_SIZE;
-  bitmap.clear();
-  bitmap.drawText(letter, 0, 0, bitmap.width, bitmap.height, 'center');
+  // Перерисовываем битмап только если буква реально изменилась
+  if (this._labelLetter !== letter) {
+    this._labelLetter = letter;
+    bitmap.fontSize = LETTER_FONT_SIZE;
+    bitmap.clear();
+    bitmap.drawText(letter, 0, 0, bitmap.width, bitmap.height, 'center');
+  }
 
   // Базовая позиция: правый нижний угол иконки
   if (this._windowContentsSprite) {
@@ -205,7 +223,7 @@ Window_CTBIcon.prototype.ctbSpacing = function() {
 };
 
 Window_CTBIcon.prototype.isFirstInQueue = function() {
-  const order = BattleManager.ctbTurnOrder();
+  const order = turnOrder();
   return order && order[0] === this._battler;
 };
 
@@ -240,7 +258,7 @@ Window_CTBIcon.prototype.baseY = function() {
 // ==================================================
 
 Window_CTBIcon.prototype.destinationY = function() {
-  const order = BattleManager.ctbTurnOrder();
+  const order = turnOrder();
   if (!order) return this.baseY();
 
   const index = order.indexOf(this._battler);
@@ -279,7 +297,7 @@ Window_CTBIcon.prototype.updatePositionY = function() {
 // ==================================================
 
 Window_CTBIcon.prototype.updateCTBVisibility = function() {
-  const order = BattleManager.ctbTurnOrder();
+  const order = turnOrder();
   if (!order) return;
   const index = order.indexOf(this._battler);
   this.visible = index >= 0 && index < VISIBLE_COUNT;
@@ -364,6 +382,8 @@ Window_CTBClone.prototype.initialize = function() {
 
 Window_CTBClone.prototype.setBattler = function(battler) {
     if (!battler) return;
+    if (this._cloneSetFor === battler) return;   // не перерисовывать каждый кадр
+    this._cloneSetFor = battler;
     this._mainSprite._battler = battler;
     Window_CTBIcon.prototype.updateBattler.call(this);
     this.updateRedraw();
@@ -441,7 +461,10 @@ function showCloneForActor(actor) {
 }
 
 function hideClone() {
-    if (_ctbCloneWindow) _ctbCloneWindow.visible = false;
+    if (_ctbCloneWindow) {
+        _ctbCloneWindow.visible = false;
+        _ctbCloneWindow._cloneSetFor = null;
+    }
     _cloneVisualIndex = -1;
     _cloneBattler = null;
 }
@@ -479,32 +502,16 @@ Scene_Battle.prototype.update = function() {
 
     const actor = BattleManager.actor();
     if (BattleManager.isInputting() && actor) {
-        showCloneForActor(actor);
+        // Во время ввода тики не идут, поэтому пересчитываем клон только при
+        // смене актёра, если клон скрыт, и изредка (раз в 15 кадров) для подстраховки.
+        _cloneTick++;
+        if (actor !== _cloneBattler || !_ctbCloneWindow || !_ctbCloneWindow.visible ||
+            _cloneTick % 15 === 0) {
+            showCloneForActor(actor);
+        }
     } else {
-        hideClone();
-    }
-
-    if (_ctbCloneWindow && _ctbCloneWindow.visible && _cloneBattler) {
-        const order = BattleManager.ctbTurnOrder();
-        if (!order) return;
-        const currentIndex = order.indexOf(_cloneBattler);
-        // Дополнительная проверка: если вдруг актёр исчез из видимой зоны
-        if (currentIndex < 0 || currentIndex >= VISIBLE_COUNT) {
-            hideClone();
-            return;
-        }
-        const futureIndex = calcFutureIndexForBattler(_cloneBattler);
-        if (futureIndex < 0) { hideClone(); return; }
-        let visualIndex = (futureIndex <= currentIndex) ? currentIndex + 1 : futureIndex + 1;
-        // Если будущая позиция вышла за пределы — скрываем
-        if (visualIndex >= VISIBLE_COUNT) {
-            hideClone();
-            return;
-        }
-        if (visualIndex !== _cloneVisualIndex) {
-            _cloneVisualIndex = visualIndex;
-            _ctbCloneWindow.setFutureIndex(visualIndex);
-        }
+        _cloneTick = 0;
+        if (_cloneBattler || (_ctbCloneWindow && _ctbCloneWindow.visible)) hideClone();
     }
 };
 
