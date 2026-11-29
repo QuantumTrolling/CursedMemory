@@ -1249,10 +1249,11 @@ Game_BattlerBase.prototype.isMaxBuffAffected = function(paramId) {
 
 Game_BattlerBase.prototype.maxBuffLimit = function(paramId) {
     var value = Yanfly.Param.BSCDefaultLimit;
-    var states = this.states();
-    var length = states.length;
+    // [PERF] без промежуточного массива states()
+    var stateIds = this._states;
+    var length = stateIds.length;
     for (var i = 0; i < length; ++i) {
-      var state = states[i];
+      var state = $dataStates[stateIds[i]];
       if (!state) continue;
       if (state.maxBuff) value += state.maxBuff[paramId];
     }
@@ -1267,10 +1268,11 @@ Game_BattlerBase.prototype.isMaxDebuffAffected = function(paramId) {
 
 Game_BattlerBase.prototype.maxDebuffLimit = function(paramId) {
     var value = -1 * Yanfly.Param.BSCDefaultLimit;
-    var states = this.states();
-    var length = states.length;
+    // [PERF] без промежуточного массива states()
+    var stateIds = this._states;
+    var length = stateIds.length;
     for (var i = 0; i < length; ++i) {
-      var state = states[i];
+      var state = $dataStates[stateIds[i]];
       if (!state) continue;
       if (state.maxDebuff) value -= state.maxDebuff[paramId];
     }
@@ -1342,15 +1344,17 @@ Game_BattlerBase.prototype.getStateCounter = function(stateId) {
 };
 
 Game_BattlerBase.prototype.statesAndBuffs = function() {
-    var group = this.states();
-    var length = group.length;
+    // [PERF] Итерируем _states напрямую — на одну аллокацию меньше.
+    var stateIds = this._states;
+    var length = stateIds.length;
     var array = [];
     for (var i = 0; i < length; ++i) {
-      var state = group[i];
+      var state = $dataStates[stateIds[i]];
       if (state && state.iconIndex > 0) array.push(state);
     }
+    var buffs = this._buffs;
     for (var i = 0; i < 8; ++i) {
-      if (this._buffs[i]) array.push(i);
+      if (buffs[i]) array.push(i);
     }
     return array;
 };
@@ -1612,9 +1616,11 @@ Game_Enemy.prototype.maxDebuffLimit = function(paramId) {
 //=============================================================================
 
 Game_Unit.prototype.processStateEval = function(type) {
-    var length1 = this.allMembers().length;
+    // [PERF] allMembers() кэшируется один раз
+    var members = this.allMembers();
+    var length1 = members.length;
     for (var i = 0; i < length1; ++i) {
-      var member = this.allMembers()[i];
+      var member = members[i];
       if (!member) return;
       member.refresh();
       var states = member.states();
@@ -1793,7 +1799,7 @@ function(target, stateId, type, side, value) {
 
 Game_Action.prototype.onApplyStateEffects = function(target) {
     var states = this.subject().states();
-    var length = this.subject().states().length;
+    var length = states.length; // [PERF] убрали повторный вызов states()
     for (var i = 0; i < length; ++i) {
       var state = states[i];
       if (!state) continue;
@@ -1941,6 +1947,7 @@ Sprite_StateIcon.prototype.initMembers = function() {
     var w = Window_Base._iconWidth;
     var h = Window_Base._iconHeight;
     this._turnCounterSprite.bitmap = new Bitmap(w, h);
+    this._lastTurnSig = undefined; // [PERF] кэш сигнатуры
 };
 
 Yanfly.BSC.Sprite_StateIcon_updateFrame = 
@@ -1951,21 +1958,42 @@ Sprite_StateIcon.prototype.updateFrame = function() {
 };
 
 Sprite_StateIcon.prototype.updateTurnAndCounter = function() {
-    this._turnCounterSprite.bitmap.clear();
-    if (!this._battler) return;
-    var group = this._battler.statesAndBuffs();
-    if (group.length <= 0) return;
-    var state = group[this._animationIndex];
-    if (typeof state === 'number') {
-      if (Yanfly.Param.BSCEnemyBTurn) {
-        this.drawBuffTurns(state);
-        if (Yanfly.Param.BSCShowBuffRate) {
-          this.drawBuffRate(state)
+    // [PERF] Собираем сигнатуру текущего «что надо нарисовать».
+    // Если она совпала с прошлым кадром — не трогаем bitmap вообще.
+    var battler = this._battler;
+    var sig = '';
+    var state;
+    if (battler) {
+        var group = battler.statesAndBuffs();
+        if (group.length > 0) {
+            state = group[this._animationIndex];
+            if (typeof state === 'number') {
+                sig = 'b' + state + ':' + battler.buffTurns(state);
+                if (Yanfly.Param.BSCShowBuffRate) {
+                    sig += ':' + battler.paramBuffRate(state);
+                }
+                sig += ':' + (battler.isBuffAffected(state) ? '1' : '0');
+            } else if (state) {
+                sig = 's' + state.id + ':' + battler.stateTurns(state.id) +
+                      ':' + battler.getStateCounter(state.id);
+            }
         }
-      }
-    } else {
-      if (Yanfly.Param.BSCEnemyTurn) this.drawStateTurns(state);
-      if (Yanfly.Param.BSCEnemyCounter) this.drawStateCounter(state);
+    }
+    sig = this._animationIndex + '|' + sig;
+
+    if (sig === this._lastTurnSig) return;
+    this._lastTurnSig = sig;
+
+    this._turnCounterSprite.bitmap.clear();
+    if (!battler) return;
+    if (typeof state === 'number') {
+        if (Yanfly.Param.BSCEnemyBTurn) {
+            this.drawBuffTurns(state);
+            if (Yanfly.Param.BSCShowBuffRate) this.drawBuffRate(state);
+        }
+    } else if (state) {
+        if (Yanfly.Param.BSCEnemyTurn) this.drawStateTurns(state);
+        if (Yanfly.Param.BSCEnemyCounter) this.drawStateCounter(state);
     }
 };
 
@@ -2052,12 +2080,13 @@ Window_Base.prototype.drawActorIcons = function(actor, wx, wy, ww) {
 
 Window_Base.prototype.drawActorIconsTurns = function(actor, wx, wy, ww) {
   var iw = Window_Base._iconWidth;
-  var icons = actor.allIcons().slice(0, Math.floor(ww / iw));
-  var max = icons.length;
+  // [PERF] Убраны бесполезные allIcons().slice() и дублирующиеся actor.states() в цикле.
   var shownMax = Math.floor(ww / iw);
-  for (var i = 0; i < actor.states().length; ++i) {
+  var states = actor.states();
+  var stateLen = states.length;
+  for (var i = 0; i < stateLen; ++i) {
     if (shownMax <= 0) break;
-    var state = actor.states()[i];
+    var state = states[i];
     if (state.iconIndex <= 0) continue;
     if (state.autoRemovalTiming > 0) {
       this.drawStateTurns(actor, state, wx, wy);
@@ -2066,9 +2095,10 @@ Window_Base.prototype.drawActorIconsTurns = function(actor, wx, wy, ww) {
     wx += iw;
     --shownMax;
   }
+  var buffs = actor._buffs;
   for (var i = 0; i < 8; ++i) {
     if (shownMax <= 0) break;
-    if (actor._buffs[i] === 0) continue;
+    if (buffs[i] === 0) continue;
     this.drawBuffTurns(actor, i, wx, wy);
     if (Yanfly.Param.BSCShowBuffRate) {
       this.drawBuffRate(actor, i, wx, wy);
