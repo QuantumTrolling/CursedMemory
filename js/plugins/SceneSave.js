@@ -1080,7 +1080,7 @@
 
         var dots = '';
         for (var i = 0; i < this._dotCount; i++) dots += '.';
-        var fullText = 'Автосохранение' + dots;
+        var fullText = SceneSave_translateText('Autosave') + dots;
 
         var iconSize = (typeof Window_Base !== 'undefined' && Window_Base._iconWidth) || 32;
         var iconIndex = 39;

@@ -156,6 +156,30 @@
     Moghunter.combo_dmg_number_y = Number(Moghunter.parameters['C DMG Number Y-Axis'] || 3);
 
 
+
+
+//=============================================================================
+// ** Перевод надписи на плашке Combo_B
+//=============================================================================
+var MOG_ComboCounter_Translations = {
+    "Russian": {
+        "Total damage": "Общий урон"
+    }
+};
+
+Moghunter.comboTranslateText = function(name) {
+    if (!name) return name;
+    if (typeof ConfigManager === 'undefined' ||
+        typeof ConfigManager.getLanguage !== 'function') {
+        return name;
+    }
+    var lang = ConfigManager.getLanguage();
+    if (!lang) return name;
+    var map = MOG_ComboCounter_Translations[lang];
+    if (map && map[name] !== undefined) return map[name];
+    return name;
+};
+
 //=============================================================================
 // ** Game Temp
 //=============================================================================
@@ -432,17 +456,57 @@ HitCounterSprites.prototype.loadImages = function() {
 //==============================
 HitCounterSprites.prototype.createLayout = function() {
     this.combo_sprite_a = new Sprite(this._layImg1);
-	this.combo_sprite_a.x = Moghunter.combo_hit_layout_x;
-	this.combo_sprite_a.y = Moghunter.combo_hit_layout_y;
-	this.combo_sprite_a.org = [this.combo_sprite_a.x,this.combo_sprite_a.y];
+    this.combo_sprite_a.x = Moghunter.combo_hit_layout_x;
+    this.combo_sprite_a.y = Moghunter.combo_hit_layout_y;
+    this.combo_sprite_a.org = [this.combo_sprite_a.x,this.combo_sprite_a.y];
     this.combo_sprite_a.opacity = 0;
-	this.combo_sprite_b = new Sprite(this._layImg2);
-	this.combo_sprite_b.x = Moghunter.combo_dmg_layout_x;
-	this.combo_sprite_b.y = Moghunter.combo_dmg_layout_y;
-	this.combo_sprite_b.org = [this.combo_sprite_b.x,this.combo_sprite_b.y];
-	this.combo_sprite_b.opacity = 0;
-	this.addChild(this.combo_sprite_a);
-	this.addChild(this.combo_sprite_b);
+    this.combo_sprite_b = new Sprite(this._layImg2);
+    this.combo_sprite_b.x = Moghunter.combo_dmg_layout_x;
+    this.combo_sprite_b.y = Moghunter.combo_dmg_layout_y;
+    this.combo_sprite_b.org = [this.combo_sprite_b.x,this.combo_sprite_b.y];
+    this.combo_sprite_b.opacity = 0;
+
+    this.createDamageLabel(); // NEW
+
+    this.addChild(this.combo_sprite_a);
+    this.addChild(this.combo_sprite_b);
+};
+
+//==============================
+// * Create Damage Label
+//==============================
+HitCounterSprites.prototype.createDamageLabel = function() {
+    var text = Moghunter.comboTranslateText('Total damage');
+    var labelW = 400;
+    var labelH = 40;
+    var bmp = new Bitmap(labelW, labelH);
+    bmp.fontSize = 27;
+    bmp.textColor = '#ffffff';
+    bmp.outlineColor = 'rgba(0,0,0,0.85)';
+    bmp.outlineWidth = 4;
+    bmp.drawText(text, 0, 0, labelW, labelH, 'center');
+
+    this._damageLabel = new Sprite(bmp);
+    this._damageLabel.visible = false; // покажем, когда битмап плашки загрузится
+    this.combo_sprite_b.addChild(this._damageLabel);
+};
+
+//==============================
+// * Update Damage Label
+//==============================
+HitCounterSprites.prototype.updateDamageLabel = function() {
+    var label = this._damageLabel;
+    var plate = this.combo_sprite_b;
+    if (!label || !plate) return;
+    var pb = plate.bitmap;
+    if (!pb || !pb.isReady()) {
+        label.visible = false;
+        return;
+    }
+    // Центрируем надпись по плашке
+    label.x = (pb.width  - label.bitmap.width)  / 2;
+    label.y = (pb.height - label.bitmap.height) / 2;
+    label.visible = true;
 };
 
 //==============================
@@ -456,6 +520,7 @@ HitCounterSprites.prototype.update = function() {
    this.updateNumber1();
    this.updateNumber2();
    this.updatePosition();
+   this.updateDamageLabel(); // NEW
    if (this.needUpdateDuration()) {this.updateDuration()};
 };
 

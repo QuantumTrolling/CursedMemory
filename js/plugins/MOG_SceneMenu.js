@@ -111,7 +111,8 @@ Moghunter.scMenu_CloseBtnScale       = Number(Moghunter.parameters['Close Button
 // SRD_TranslationEngine не подключён) — возвращается оригинал.
 Moghunter.scMenu_Translations = {
     "Russian": {
-        "Menu": "Меню"
+        "Menu": "Меню",
+        "There aren't enough characters in the party": "В отряде недостаточно персонажей"
     }
 };
 
@@ -1583,7 +1584,9 @@ if (Imported.MOG_TimeSystem) {
             // пользователь зайдёт и вернёт кого-нибудь в отряд.
             if (battleCount <= 1 && !hasReserveActors()) {
                 SoundManager.playBuzzer();
-                showPartyBlockMessage('В отряде недостаточно персонажей');
+                showPartyBlockMessage(
+                    Moghunter.scMenu_translateText("There aren't enough characters in the party")
+                );
                 return;
             }
         }

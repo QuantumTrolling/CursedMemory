@@ -317,6 +317,26 @@ if (!Imported.YEP_ShopMenuCore) {
 
     var coinIconIndex = params.coinIcon !== 0 ? params.coinIcon : ($dataSystem ? $dataSystem.currencyIcon || 313 : 313);
 
+        // === Перевод текстов магазина ===
+    var Shop_Translations = {
+        "Russian": {
+            "Buy": "Купить"
+        }
+    };
+
+    function translateShopText(name) {
+        if (!name) return name;
+        if (typeof ConfigManager === 'undefined' ||
+            typeof ConfigManager.getLanguage !== 'function') {
+            return name;
+        }
+        var lang = ConfigManager.getLanguage();
+        if (!lang) return name;
+        var map = Shop_Translations[lang];
+        if (map && map[name] !== undefined) return map[name];
+        return name;
+    }
+
     // Глобально повышаем непрозрачность всех окон в магазине
     var _Window_Base_initialize = Window_Base.prototype.initialize;
     Window_Base.prototype.initialize = function(x, y, width, height) {
@@ -500,7 +520,7 @@ if (!Imported.YEP_ShopMenuCore) {
             this.contents.fillRect(rect.x, rect.y, rect.width, rect.height,
                 'rgba(255, 255, 255, ' + alpha + ')');
         }
-        this.drawText("Купить", rect.x, rect.y, rect.width, 'center');
+         this.drawText(translateShopText("Buy"), rect.x, rect.y, rect.width, 'center');
     };
 
     Window_ShopBuyAction.prototype.update = function() {

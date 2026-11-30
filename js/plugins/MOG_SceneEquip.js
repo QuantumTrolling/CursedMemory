@@ -310,6 +310,7 @@ Moghunter.scEquip_CloseScale       = Number(Moghunter.parameters['Close Button S
 Moghunter.scEquip_ParamTranslations = {
     "Russian": {
         "Equipment":     "Снаряжение",
+        "Remove":        "Снять",
         "Max. HP":        "Макс. HP",
         "Max MP":        "Макс MP",
         "Max. AP":        "Макс. AP",
@@ -795,7 +796,7 @@ Window_EquipItem.prototype.drawItem = function(index) {
             var iconWidth = Window_Base._iconWidth * 2;
             var textX = rect.x + iconWidth + 8;
             var textWidth = rect.width - iconWidth - 8;
-            this.drawText('Снять', textX, rect.y, textWidth, 'left');
+            this.drawText(Moghunter.scEquip_translateParam('Remove'), textX, rect.y, textWidth, 'left');
         }
         this.changePaintOpacity(true);
     }
