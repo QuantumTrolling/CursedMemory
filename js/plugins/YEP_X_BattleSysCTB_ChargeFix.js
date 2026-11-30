@@ -9,7 +9,8 @@
  *
  * @help
  * Что исправляет:
- * 1. Единая формула "времени до хода" для обычных и заряжающихся батлеров.
+ * 1. Единая формула "времени до хода" для обычных и заряжающихся батлеров
+ *    (для заряжающегося учитывается только оставшийся заряд).
  * 2. Ход делает только тот, кто первый в полоске и у кого время до хода <= 0.
  *    (раньше проверялись отдельно заряд и позиция, и они могли расходиться)
  * 3. Кэш порядка сбрасывается после любых эффектов задержки/ускорения
@@ -33,9 +34,9 @@ Game_Battler.prototype.ctbTicksToReady = function() {
     if (this._ctbTicksToReady !== undefined) return this._ctbTicksToReady;
     var goal = BattleManager.ctbTarget() - this.ctbSpeed();
     if (this.isCTBCharging()) {
-      // сначала должна быть заполнена шкала скорости, затем заряд
-      goal = Math.max(0, goal);
-      goal += this.ctbChargeDestination() - this.ctbCharge();
+      // во время заряда шкала скорости не растёт (растёт только заряд),
+      // поэтому считаем только оставшийся заряд
+      goal = this.ctbChargeDestination() - this.ctbCharge();
     }
     var item = this.ctbTicksToReadyActionCheck();
     if (item && item.speed < 0) goal -= item.speed; // превью для выбираемого навыка

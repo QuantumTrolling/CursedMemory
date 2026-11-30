@@ -1,5 +1,5 @@
 /*:
- * @plugindesc v1.13 CTB Vertical Turn Order (With Future Clone Preview) - Only for Actors
+ * @plugindesc v1.14 CTB Vertical Turn Order (With Future Clone Preview) - Only for Actors
  * @author You
  *
  * @param HorizontalAlign
@@ -299,11 +299,21 @@ Window_CTBIcon.prototype.updatePositionY = function() {
 Window_CTBIcon.prototype.updateCTBVisibility = function() {
   const order = turnOrder();
   if (!order) return;
+  // после победы/побега прячем иконку целиком вместе с рамкой
+  if (BattleManager._victoryPhase || BattleManager._escaped) {
+    this.visible = false;
+    return;
+  }
   const index = order.indexOf(this._battler);
-  this.visible = index >= 0 && index < VISIBLE_COUNT;
+  let shift = 0;
+  if (_cloneVisualIndex >= 0 && this._battler !== _cloneBattler &&
+      index >= _cloneVisualIndex) shift = 1;
+  this.visible = index >= 0 && (index + shift) < VISIBLE_COUNT;
 };
 
 Window_CTBIcon.prototype.updateCTBHighlight = function() {
+  // иконки остаются видимыми при открытом окне навыков/предметов,
+  // поэтому штатное затухание Yanfly здесь намеренно не учитывается
   if (!this.isFirstInQueue()) {
     this.contentsOpacity = 255;
     this._pulse = 0;
@@ -333,25 +343,27 @@ Window_CTBIcon.prototype.update = function() {
 // CLONE TURN PREVIEW — ТОЛЬКО ДЛЯ АКТОРОВ
 // ==================================================
 
+// Время (в тиках от сейчас) до следующего хода после выполнения навыка.
+// Повторяет Game_Battler.setEndActionCTBSpeed из YEP_X_BattleSysCTB.
 Game_Battler.prototype.calcFutureTicksWithItem = function(item) {
+    const target = BattleManager.ctbTarget();
     let futureSpeed = 0;
+    let chargeTime = 0;
     if (item) {
-        if (item.afterCTBFlat !== undefined) {
-            futureSpeed = item.afterCTBFlat;
-        } else if (item.afterCTBRate !== undefined) {
-            futureSpeed = item.afterCTBRate * BattleManager.ctbTarget();
-        } else if (item.speed > 0) {
-            futureSpeed = item.speed;
-        }
+        if (item.afterCTBFlat !== undefined) futureSpeed = item.afterCTBFlat;
+        if (item.afterCTBRate !== undefined) futureSpeed = item.afterCTBRate * target;
+        if (item.speed > 0) futureSpeed += item.speed;
+        // заряжаемый навык: сначала заряд, потом обычная шкала
+        if (item.speed < 0) chargeTime = -item.speed;
     }
-    futureSpeed += BattleManager.ctbTarget() * this.ctbTurnRate() + this.ctbTurnFlat();
-    const goal = BattleManager.ctbTarget();
-    if (futureSpeed >= goal) return 0;
-    return (goal - futureSpeed) / this.ctbSpeedTick();
+    futureSpeed += target * this.ctbTurnRate() + this.ctbTurnFlat();
+    // без обрезки по 0: отрицательные значения нужны для верного порядка готовых
+    return (chargeTime + target - futureSpeed) / Math.max(1, this.ctbSpeedTick());
 };
 
 function calcFutureIndexForBattler(battler) {
-    const futureTicks = battler.calcFutureTicksWithItem(null);
+    const item = battler.ctbTicksToReadyActionCheck();
+    const futureTicks = battler.calcFutureTicksWithItem(item || null);
     const members = $gameParty.aliveMembers().concat($gameTroop.aliveMembers());
     const ticksArray = members.map(b => {
         if (b === battler) return futureTicks;
@@ -393,6 +405,9 @@ Window_CTBClone.prototype.updatePositionX = function() {};
 Window_CTBClone.prototype.updatePositionY = function() {};
 Window_CTBClone.prototype.updateDestinationX = function() {};
 Window_CTBClone.prototype.updateBattler = function() {};
+
+// Видимостью клона управляют только showCloneForActor/hideClone
+Window_CTBClone.prototype.updateCTBVisibility = function() {};
 
 // Клону подписи не нужны
 Window_CTBClone.prototype.updateEnemyLabel = function() {
@@ -491,6 +506,7 @@ BattleManager.startCTBInput = function(battler) {
 const _Game_Battler_endTurnAllCTB = Game_Battler.prototype.endTurnAllCTB;
 Game_Battler.prototype.endTurnAllCTB = function() {
     _Game_Battler_endTurnAllCTB.call(this);
+    BattleManager.ctbTicksToReadyClear();
     if (this.isActor() && BattleManager._subject === this) {
         hideClone();
     }
