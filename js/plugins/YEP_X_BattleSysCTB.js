@@ -1080,6 +1080,7 @@ BattleManager.updateBattlerCTB = function() {
 
 BattleManager.setCTBPhase = function() {
     this._phase = 'ctb';
+    this.ctbTicksToReadyClear();  // добавить
 };
 
 Yanfly.CTB.BattleManager_startInput = BattleManager.startInput;
@@ -1993,6 +1994,7 @@ Game_Battler.prototype.ctbAlterTurnOrder = function(value) {
     var ticksChange = ticksTarget - ticksCurrent;
     ticksChange += sign * Math.abs(this.minorCTBOffset());
     this._ctbSpeed -= this.ctbSpeedTick() * ticksChange;
+    this._ctbTicksToReady = undefined;
 };
 
 //=============================================================================
