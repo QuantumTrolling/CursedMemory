@@ -630,4 +630,45 @@ var Imported = Imported || {};
         };
     }
 
+    // ==================================================================
+    // 8. DEPTH SORTING - передние баттлеры поверх задних
+    // ==================================================================
+    // Проблема: в RPG Maker MV спрайты баттлеров лежат в _battleField
+    // в порядке партии/трупы, а не по Y-координате. Из-за этого задний
+    // персонаж (меньше Y, дальше от камеры), но с большим индексом
+    // рисуется ПОВЕРХ переднего. Включаем сортировку по Y через zIndex.
+    (function() {
+        var _Spriteset_Battle_updateDepth = Spriteset_Battle.prototype.update;
+        Spriteset_Battle.prototype.update = function() {
+            _Spriteset_Battle_updateDepth.call(this);
+
+            if (!this._battleField) return;
+
+            this._battleField.sortableChildren = true;
+
+            // Баттлеры: чем больше Y (ниже на экране) — тем ближе к камере,
+            // тем выше zIndex и тем позже рисуется.
+            var battlers = this.battlerSprites();
+            for (var i = 0; i < battlers.length; i++) {
+                var sp = battlers[i];
+                if (sp && sp.parent === this._battleField) {
+                    sp.zIndex = Math.round(sp.y);
+                }
+            }
+
+            // Окна слабостей врагов (Olivia) — всегда поверх своих врагов.
+            // BattleZoom.js переносит их в _battleField, поэтому сортируем
+            // и их тоже, иначе они уйдут под спрайты с большим Y.
+            if (this._enemySprites) {
+                for (var j = 0; j < this._enemySprites.length; j++) {
+                    var es = this._enemySprites[j];
+                    if (es && es._weaknessWindow &&
+                        es._weaknessWindow.parent === this._battleField) {
+                        es._weaknessWindow.zIndex = 100000 + Math.round(es.y);
+                    }
+                }
+            }
+        };
+    })();
+
 })();

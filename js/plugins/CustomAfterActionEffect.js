@@ -129,8 +129,9 @@
         if (!isBattler(battler)) return;
 
         battler._states.slice().forEach(function(stateId) {
+            var state = $dataStates[stateId];
             var turns = battler._stateTurns[stateId];
-            if (typeof turns === 'number' && turns > 0) {
+            if (state && typeof turns === 'number' && turns > 0 && state.autoRemovalTiming === 0) {
                 battler._stateTurns[stateId] = turns - 1;
             }
         });
