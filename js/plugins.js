@@ -152,5 +152,6 @@ var $plugins =
 {"name":"YEP_X_BattleSysCTB_ChargeFix","status":true,"description":"Патч для YEP_X_BattleSysCTB: полоска ходов = реальный порядок\nходов, в том числе для заряжающихся (charge) навыков.\nРазместить СТРОГО НИЖЕ YEP_X_BattleSysCTB.","parameters":{}},
 {"name":"A_fix_battlestatus_refresh","status":true,"description":"Coalesces Window_BattleStatus.refresh calls (max 1 redraw per frame).","parameters":{}},
 {"name":"A_refresh_callers","status":true,"description":"Diagnostic: counts who calls Game_Actor.refresh / Window_SkillList.refresh in battle.","parameters":{}},
-{"name":"A_fix_skilllist_refresh","status":true,"description":"Removes redundant actor refreshes while building the battle skill list.","parameters":{}}
+{"name":"A_fix_skilllist_refresh","status":true,"description":"Removes redundant actor refreshes while building the battle skill list.","parameters":{}},
+{"name":"A_turnSkip","status":false,"description":"","parameters":{}}
 ];

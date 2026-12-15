@@ -518,6 +518,22 @@
                         bonusPercent += units * percent;   // percent уже в долях
                     }
                 }
+                
+                // <PARAM Bonus from TP: STEP, X%>
+                {
+                    const regex = /<(\w+)\s+BONUS\s+FROM\s+TP\s*:\s*(\d+)\s*,\s*(-?\d+\.?\d*)\s*%?>/gi;
+                    let m;
+                    while ((m = regex.exec(note)) !== null) {
+                        const target  = m[1].toUpperCase();
+                        const step    = Number(m[2]);
+                        const percent = Number(m[3]) / 100;
+                        if (PARAM_MAP[target] !== paramId) continue;
+                        if (step <= 0) continue;
+                        const tp = this._tp || 0;
+                        bonusPercent += Math.floor(tp / step) * percent;
+                    }
+                }
+
             }
 
             return (

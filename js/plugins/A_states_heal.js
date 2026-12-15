@@ -5,6 +5,49 @@
 // =============================================================================
 // New tag: <Ally Pre-Action: condRes,op,val,costRes,costPer,rewRes,rewAmt,stateId>
 // NEW tag: <BlockHealing>  — состояние полностью блокирует лечение баттлера
+//
+// NEW: Skill tag: <Tag: Attack>
+//   Простой тег-маркер на навыке. Может быть несколько на одном навыке.
+//   В коде доступны как item.skillTags (массив строк).
+//
+// NEW: State tag: <On Use Skill with Tag: [scope,] TagName> ... </On Use Skill with Tag: ...>
+//   scope (необязательный, по умолчанию "ally"):
+//     - ally : срабатывает, когда навык использует ДРУГОЙ союзник (не владелец состояния)
+//     - self : срабатывает, когда навык использует САМ владелец состояния
+//     - any  : срабатывает, когда навык использует ЛЮБОЙ член отряда (включая владельца)
+//
+//   Автоопределение типа self-блока:
+//     - Если код присваивает `value` (value =, value +=, value *=, value++, value--)
+//       → это модификатор урона, выполняется в makeDamageValue (per-target).
+//     - Если код НЕ трогает `value` → это side-effect, выполняется в apply
+//       (после применения урона), один раз за действие.
+//
+//   Пример модификатора урона:
+//     <On Use Skill with Tag: self, Attack>
+//       value = Math.floor(value * 3.0);
+//     </On Use Skill with Tag: self, Attack>
+//
+//   Пример side-effect:
+//     <On Use Skill with Tag: self, Attack>
+//       user.gainTp(30);
+//       if (target && target.isStateAffected(8)) { ... }
+//     </On Use Skill with Tag: self, Attack>
+//
+//   Переменные в eval:
+//     user       — использовавший навык (subject действия)
+//     stateOwner — владелец состояния (чьё состояние сработало)
+//     scope      — 'ally' | 'self' | 'any'
+//     target     — цель действия (может быть null при miss)
+//     item       — использованный навык
+//     state      — объект состояния
+//     stateId    — ID состояния
+//     s, v       — свитчи / переменные
+//     value      — урон (для value-модификаторов; для side-effect блоков = 0)
+//
+//   `this` внутри eval — это Game_Action (доступно this.item(), this.subject() и т.д.)
+//
+// НОВОЕ: Fallback для miss-сценариев (YEP action sequence без `action effect`)
+//        Теги срабатывают в BattleManager.endAction, если apply не был вызван.
 // =============================================================================
 
 var Imported = Imported || {};
@@ -20,10 +63,44 @@ Imported.HealStateTriggers = true;
     if (!_DataManager_isDatabaseLoaded.call(this)) return false;
     if (!DataManager._HealStateTriggersLoaded) {
       this.processHealStateNotetags($dataStates);
+      this.processSkillTags($dataSkills);
       DataManager._HealStateTriggersLoaded = true;
     }
     return true;
   };
+
+  DataManager.processSkillTags = function(group) {
+    for (var n = 1; n < group.length; n++) {
+      var obj = group[n];
+      if (!obj) continue;
+      obj.skillTags = [];
+      var notedata = obj.note.split(/[\r\n]+/);
+      for (var i = 0; i < notedata.length; i++) {
+        var line = notedata[i];
+        if (/<Tag:\s*([^>]+)>/i.test(line)) {
+          obj.skillTags.push(RegExp.$1.trim());
+        }
+      }
+    }
+  };
+
+  function parseOnUseSkillTagParams(raw) {
+    var parts = raw.split(',').map(function(s) { return s.trim(); });
+    var scope = 'ally';
+    var tag;
+    if (parts.length >= 2 && /^(ally|self|any)$/i.test(parts[0])) {
+      scope = parts[0].toLowerCase();
+      tag = parts.slice(1).join(',').trim();
+    } else {
+      tag = raw.trim();
+    }
+    return { scope: scope, tag: tag };
+  }
+
+  // Определяет, присваивает ли код блока переменную value
+  function detectValueModifier(code) {
+    return /\bvalue\s*(?:[+\-*/]?=(?!=)|\+\+|--)/.test(code);
+  }
 
   DataManager.processHealStateNotetags = function(group) {
     for (var n = 1; n < group.length; n++) {
@@ -37,11 +114,32 @@ Imported.HealStateTriggers = true;
       obj.allyTriggerSkillIds = [];
       obj.allyTriggerStateId = 0;
       obj.allyPreActionParams = null;
-      obj.blockHealing = false; // NEW
+      obj.blockHealing = false;
+      obj.onUseSkillWithTag = [];
       var notedata = obj.note.split(/[\r\n]+/);
       var mode = "";
+      var currentTagBlock = null;
       for (var i = 0; i < notedata.length; i++) {
         var line = notedata[i];
+
+        if (/<On Use Skill with Tag:\s*([^>]+)>/i.test(line)) {
+          var parsed = parseOnUseSkillTagParams(RegExp.$1);
+          currentTagBlock = { scope: parsed.scope, tag: parsed.tag, code: '', isValueModifier: false };
+          obj.onUseSkillWithTag.push(currentTagBlock);
+          continue;
+        }
+        if (/<\/On Use Skill with Tag:\s*([^>]+)>/i.test(line)) {
+          if (currentTagBlock) {
+            currentTagBlock.isValueModifier = detectValueModifier(currentTagBlock.code);
+          }
+          currentTagBlock = null;
+          continue;
+        }
+        if (currentTagBlock) {
+          currentTagBlock.code += line + "\n";
+          continue;
+        }
+
         if (/<CUSTOM HEAL EFFECT>/i.test(line)) { mode = "heal"; continue; }
         if (/<\/CUSTOM HEAL EFFECT>/i.test(line)) { mode = ""; continue; }
         if (/<CUSTOM ALLY HEAL EFFECT>/i.test(line)) { mode = "allyheal"; continue; }
@@ -53,10 +151,8 @@ Imported.HealStateTriggers = true;
         if (/<CUSTOM ALLY ACTION EFFECT>/i.test(line)) { mode = "allyaction"; continue; }
         if (/<\/CUSTOM ALLY ACTION EFFECT>/i.test(line)) { mode = ""; continue; }
 
-        // NEW: тег блокировки лечения
         if (/<BlockHealing>/i.test(line)) obj.blockHealing = true;
 
-        // Короткий тег
         if (/<Ally Pre-Action:\s*([^>]*)>/i.test(line)) {
           var params = RegExp.$1.split(',').map(function(s) { return s.trim(); });
           obj.allyPreActionParams = {
@@ -89,7 +185,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // NEW: Проверка блокировки лечения
+  // Проверка блокировки лечения
   //=============================================================================
   Game_BattlerBase.prototype.isHealingBlocked = function() {
     var states = this.states();
@@ -100,12 +196,24 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // BattleManager (без pre-action, оставляем только healer tracking)
+  // BattleManager — сохранение действия + fallback для miss
   //=============================================================================
   var _BattleManager_startAction = BattleManager.startAction;
   BattleManager.startAction = function() {
     this._healStateSubject = this._subject;
+    this._tagCheckAction = (this._subject && this._subject.currentAction)
+        ? this._subject.currentAction() : null;
     _BattleManager_startAction.call(this);
+  };
+
+  var _BattleManager_endAction = BattleManager.endAction;
+  BattleManager.endAction = function() {
+    var action = this._tagCheckAction;
+    if (action && !action._tagUseDone) {
+      action.processAllyTagUseEffects(null);
+    }
+    this._tagCheckAction = null;
+    _BattleManager_endAction.call(this);
   };
 
   //=============================================================================
@@ -114,7 +222,6 @@ Imported.HealStateTriggers = true;
   var _Game_BattlerBase_setHp = Game_BattlerBase.prototype.setHp;
   Game_BattlerBase.prototype.setHp = function(hp) {
     var oldHp = this.hp;
-    // NEW: если это лечение и висит состояние-блокировщик — не даём HP расти
     if (hp > oldHp && this.isAlive() && this.isHealingBlocked()) {
       hp = oldHp;
     }
@@ -130,8 +237,6 @@ Imported.HealStateTriggers = true;
 
   var _Game_Battler_gainHp = Game_Battler.prototype.gainHp;
   Game_Battler.prototype.gainHp = function(value) {
-    // NEW: блокировка лечения — выходим до вызова оригинала,
-    // чтобы даже попап не отрисовался как хилл
     if (value > 0 && this.isAlive() && this.isHealingBlocked()) {
       this._result.hpDamage = 0;
       this._result.hpAffected = true;
@@ -155,7 +260,7 @@ Imported.HealStateTriggers = true;
       if (!state || !state.customHealEffect || state.customHealEffect.length <= 0) continue;
       var user = target;
       var stateId = state.id;
-      try { eval(state.customHealEffect); } catch (e) { console.error(e); }
+      try { eval(state.customHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomHealEffect error', e); }
     }
     var unit = target.isActor() ? $gameParty : $gameTroop;
     var members = unit.members();
@@ -169,38 +274,95 @@ Imported.HealStateTriggers = true;
         var user = battler;
         var stateId = state.id;
         if (state.customPartyHealEffect && state.customPartyHealEffect.length > 0) {
-          try { eval(state.customPartyHealEffect); } catch (e) { console.error(e); }
+          try { eval(state.customPartyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomPartyHealEffect error', e); }
         }
         if (battler !== target && state.customAllyHealEffect && state.customAllyHealEffect.length > 0) {
-          try { eval(state.customAllyHealEffect); } catch (e) { console.error(e); }
+          try { eval(state.customAllyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyHealEffect error', e); }
         }
       }
     }
   };
 
   //=============================================================================
-  // Action Apply — pre-action ОДИН РАЗ перед обычным применением
+  // Action Apply
   //=============================================================================
   var _Game_Action_apply = Game_Action.prototype.apply;
   Game_Action.prototype.apply = function(target) {
-    // Один раз за действие обрабатываем pre-action по всем целям
     if (!this._preActionDone) {
       this._preActionDone = true;
-      this.processAllyPreActionAll();   // <-- обработка всех целей из this.makeTargets()
+      this.processAllyPreActionAll();
     }
 
-    this.processAllyPreActionEffect(target);   // старый eval pre (если нужен)
+    this.processAllyPreActionEffect(target);
     _Game_Action_apply.call(this, target);
-    this.processAllyActionEffect(target);      // старый post eval
+    this.processAllyActionEffect(target);
     this.processAllyTriggerEffects(target);
+    this.processAllyTagUseEffects(target);
   };
 
-  // ---------- Обработка всех целей pre-action (один раз) ----------
+  //=============================================================================
+  // Модификаторы урона через <On Use Skill with Tag: self, X> (value-блоки)
+  //=============================================================================
+  var _Game_Action_makeDamageValue = Game_Action.prototype.makeDamageValue;
+  Game_Action.prototype.makeDamageValue = function(target, critical) {
+    var value = _Game_Action_makeDamageValue.call(this, target, critical);
+    if (value > 0) {
+      value = this.processTagValueModifiers(value, target);
+    }
+    return value;
+  };
+
+  Game_Action.prototype.processTagValueModifiers = function(value, target) {
+    var user = this.subject();
+    if (!user || !user.isActor() || !user.isAlive()) return value;
+
+    var item = this.item();
+    if (!item || !item.skillTags || item.skillTags.length === 0) return value;
+
+    var skillTagsLower = [];
+    for (var t = 0; t < item.skillTags.length; t++) {
+      skillTagsLower.push(String(item.skillTags[t]).trim().toLowerCase());
+    }
+
+    var states = user.states();
+    for (var i = 0; i < states.length; i++) {
+      var state = states[i];
+      if (!state || !state.onUseSkillWithTag) continue;
+
+      for (var j = 0; j < state.onUseSkillWithTag.length; j++) {
+        var block = state.onUseSkillWithTag[j];
+        if (!block || !block.tag || !block.code) continue;
+
+        var scope = block.scope || 'ally';
+        if (scope !== 'self') continue;
+        if (!block.isValueModifier) continue;   // только value-модификаторы
+
+        var blockTagLower = String(block.tag).trim().toLowerCase();
+        if (skillTagsLower.indexOf(blockTagLower) < 0) continue;
+
+        var stateOwner = user;
+        var stateId = state.id;
+        var s = $gameSwitches._data;
+        var v = $gameVariables._data;
+        try {
+          eval(block.code);
+        } catch (e) {
+          console.error('[HealStateTriggers] error in damage modifier (state ' + stateId + ')', e);
+        }
+      }
+    }
+
+    return value;
+  };
+
+  //=============================================================================
+  // Pre-Action (все цели, один раз)
+  //=============================================================================
   Game_Action.prototype.processAllyPreActionAll = function() {
     var user = this.subject();
     if (!user || !user.isActor() || !user.isAlive()) return;
 
-    var targets = this.makeTargets();   // те же цели, что будут использованы навыком
+    var targets = this.makeTargets();
 
     var states = user.states();
     for (var i = 0; i < states.length; i++) {
@@ -212,9 +374,7 @@ Imported.HealStateTriggers = true;
       var eligible = [];
       for (var j = 0; j < targets.length; j++) {
         var t = targets[j];
-        if (!t || !t.isActor() || !t.isAlive() || t === user) {
-          continue;
-        }
+        if (!t || !t.isActor() || !t.isAlive() || t === user) continue;
         var resValue = t[p.condResource];
         var ok = false;
         switch (p.condOperator) {
@@ -239,16 +399,12 @@ Imported.HealStateTriggers = true;
           if (p.rewardResource === 'mp') ally.gainMp(p.rewardAmount);
           else if (p.rewardResource === 'tp') ally.gainTp(p.rewardAmount);
           else if (p.rewardResource === 'hp') ally.gainHp(p.rewardAmount);
-          if (p.rewardStateId > 0) {
-            ally.addState(p.rewardStateId);
-          }
+          if (p.rewardStateId > 0) ally.addState(p.rewardStateId);
         }
-      } else {
       }
     }
   };
 
-  // Старые eval-методы
   Game_Action.prototype.processAllyPreActionEffect = function(target) {
     var user = this.subject();
     if (!user || !target) return;
@@ -263,7 +419,7 @@ Imported.HealStateTriggers = true;
       var s = $gameSwitches._data;
       var v = $gameVariables._data;
       var item = this.item();
-      try { eval(state.customAllyPreActionEffect); } catch (e) { console.error(e); }
+      try { eval(state.customAllyPreActionEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyPreActionEffect error', e); }
     }
   };
 
@@ -281,7 +437,7 @@ Imported.HealStateTriggers = true;
       var s = $gameSwitches._data;
       var v = $gameVariables._data;
       var item = this.item();
-      try { eval(state.customAllyActionEffect); } catch (e) { console.error(e); }
+      try { eval(state.customAllyActionEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyActionEffect error', e); }
     }
   };
 
@@ -302,6 +458,64 @@ Imported.HealStateTriggers = true;
         if (!state.allyTriggerStateId || state.allyTriggerStateId <= 0) continue;
         if (state.allyTriggerSkillIds.indexOf(skillId) >= 0) {
           battler.addState(state.allyTriggerStateId);
+        }
+      }
+    }
+  };
+
+  //=============================================================================
+  // <On Use Skill with Tag: [scope,] TagName>
+  // Обрабатывает side-effect блоки (self без value) + ally + any
+  //=============================================================================
+  Game_Action.prototype.processAllyTagUseEffects = function(target) {
+    if (this._tagUseDone) return;
+    this._tagUseDone = true;
+
+    var user = this.subject();
+    if (!user || !user.isActor() || !user.isAlive()) return;
+
+    var item = this.item();
+    if (!item || !item.skillTags || item.skillTags.length === 0) return;
+
+    var skillTagsLower = [];
+    for (var t = 0; t < item.skillTags.length; t++) {
+      skillTagsLower.push(String(item.skillTags[t]).trim().toLowerCase());
+    }
+
+    var members = $gameParty.aliveMembers();
+    for (var i = 0; i < members.length; i++) {
+      var stateOwner = members[i];
+      var states = stateOwner.states();
+      for (var j = 0; j < states.length; j++) {
+        var state = states[j];
+        if (!state || !state.onUseSkillWithTag || state.onUseSkillWithTag.length === 0) continue;
+
+        for (var k = 0; k < state.onUseSkillWithTag.length; k++) {
+          var block = state.onUseSkillWithTag[k];
+          if (!block || !block.tag || !block.code) continue;
+
+          var scope = block.scope || 'ally';
+
+          if (scope === 'self') {
+            if (block.isValueModifier) continue;   // value-моды уже отработали в makeDamageValue
+            if (stateOwner !== user) continue;
+          } else if (scope === 'ally') {
+            if (stateOwner === user) continue;
+          }
+          // any: без фильтра
+
+          var blockTagLower = String(block.tag).trim().toLowerCase();
+          if (skillTagsLower.indexOf(blockTagLower) < 0) continue;
+
+          var stateId = state.id;
+          var s = $gameSwitches._data;
+          var v = $gameVariables._data;
+          var value = 0;
+          try {
+            eval(block.code);
+          } catch (e) {
+            console.error('[HealStateTriggers] error in tag block (state ' + stateId + ')', e);
+          }
         }
       }
     }
