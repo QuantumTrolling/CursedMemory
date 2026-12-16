@@ -1,25 +1,7 @@
 // =============================================================================
-// Heal State Triggers (Extended) — Fixed Ally Trigger + Pre-Action Tag
-// + Reaction Notetags (popup interception)
+// Heal State Triggers (Extended) — Optimized
 // For RPG Maker MV
-// Requires YEP_BuffsStatesCore, LGP_BetterDamagePopup (для реакции через popup)
-// =============================================================================
-// NEW tag: <On Reaction Name: scope> ... </On Reaction>
-//   scope (обязательный):
-//     - self : владелец состояния сам "вызвал" реакцию (triggerer === stateOwner)
-//     - ally : другой член ТОЙ ЖЕ стороны (не владелец) вызвал реакцию
-//     - any  : срабатывает при любом вызвавшем (без фильтра)
-//
-//   Автоперехват: если battler.customPopup("Frozen!", fmt) вызывается — реакция
-//   "Frozen" немедленно триггерится. Popup должен оканчиваться на "!".
-//   Явный API: user.triggerReaction("Frozen", target) — можно вызвать вручную.
-//
-//   Переменные в eval:
-//     user            — кто вызвал реакцию (skill caster / triggerer)
-//     stateOwner      — владелец состояния с нотетегом
-//     state, stateId  — состояние и его ID
-//     reactionTarget  — баттлер, на котором показался popup (может быть null)
-//     s, v            — свитчи / переменные
+// Requires YEP_BuffsStatesCore
 // =============================================================================
 
 var Imported = Imported || {};
@@ -28,7 +10,7 @@ Imported.HealStateTriggers = true;
 (function() {
 
   //=============================================================================
-  // DataManager
+  // DataManager — parsing + precomputed flags
   //=============================================================================
   var _DataManager_isDatabaseLoaded = DataManager.isDatabaseLoaded;
   DataManager.isDatabaseLoaded = function() {
@@ -36,7 +18,8 @@ Imported.HealStateTriggers = true;
     if (!DataManager._HealStateTriggersLoaded) {
       this.processHealStateNotetags($dataStates);
       this.processSkillTags($dataSkills);
-      this.installReactionPopupHook();     // <-- NEW
+      this.buildFastCaches();                          // NEW
+      this.installReactionPopupHook();                 // NEW (conditional)
       DataManager._HealStateTriggersLoaded = true;
     }
     return true;
@@ -49,8 +32,7 @@ Imported.HealStateTriggers = true;
       obj.skillTags = [];
       var notedata = obj.note.split(/[\r\n]+/);
       for (var i = 0; i < notedata.length; i++) {
-        var line = notedata[i];
-        if (/<Tag:\s*([^>]+)>/i.test(line)) {
+        if (/<Tag:\s*([^>]+)>/i.test(notedata[i])) {
           obj.skillTags.push(RegExp.$1.trim());
         }
       }
@@ -88,21 +70,16 @@ Imported.HealStateTriggers = true;
       obj.allyPreActionParams = null;
       obj.blockHealing = false;
       obj.onUseSkillWithTag = [];
-      obj.onReaction = [];                        // NEW
+      obj.onReaction = [];
       var notedata = obj.note.split(/[\r\n]+/);
       var mode = "";
       var currentTagBlock = null;
-      var currentReactionBlock = null;            // NEW
+      var currentReactionBlock = null;
       for (var i = 0; i < notedata.length; i++) {
         var line = notedata[i];
 
-        // ---------- NEW: reaction blocks ----------
-        // Если внутри reaction-блока — весь текст до </On Reaction> уходит в code
         if (currentReactionBlock) {
-          if (/<\/On Reaction/i.test(line)) {
-            currentReactionBlock = null;
-            continue;
-          }
+          if (/<\/On Reaction/i.test(line)) { currentReactionBlock = null; continue; }
           currentReactionBlock.code += line + "\n";
           continue;
         }
@@ -115,7 +92,6 @@ Imported.HealStateTriggers = true;
           continue;
         }
 
-        // ---------- existing: On Use Skill with Tag blocks ----------
         if (/<On Use Skill with Tag:\s*([^>]+)>/i.test(line)) {
           var parsed = parseOnUseSkillTagParams(RegExp.$1);
           currentTagBlock = { scope: parsed.scope, tag: parsed.tag, code: '', isValueModifier: false };
@@ -129,12 +105,8 @@ Imported.HealStateTriggers = true;
           currentTagBlock = null;
           continue;
         }
-        if (currentTagBlock) {
-          currentTagBlock.code += line + "\n";
-          continue;
-        }
+        if (currentTagBlock) { currentTagBlock.code += line + "\n"; continue; }
 
-        // ---------- existing: mode blocks ----------
         if (/<CUSTOM HEAL EFFECT>/i.test(line)) { mode = "heal"; continue; }
         if (/<\/CUSTOM HEAL EFFECT>/i.test(line)) { mode = ""; continue; }
         if (/<CUSTOM ALLY HEAL EFFECT>/i.test(line)) { mode = "allyheal"; continue; }
@@ -169,50 +141,93 @@ Imported.HealStateTriggers = true;
         if (mode === "allyaction") obj.customAllyActionEffect += line + "\n";
 
         if (/<ALLY TRIGGER SKILLS:\s*(.*)>/i.test(line)) {
-          var ids = RegExp.$1.split(',').map(function(s) { return Number(s); });
-          obj.allyTriggerSkillIds = ids;
+          obj.allyTriggerSkillIds = RegExp.$1.split(',').map(function(s) { return Number(s); });
         }
         if (/<ALLY TRIGGER STATE:\s*(\d+)>/i.test(line)) {
           obj.allyTriggerStateId = Number(RegExp.$1);
+        }
+      }
+
+      // ---- Per-state fast flags (NEW) ----
+      obj.hasHealEffect = obj.customHealEffect.length > 0;
+      obj.hasAllyHealEffect = obj.customAllyHealEffect.length > 0;
+      obj.hasPartyHealEffect = obj.customPartyHealEffect.length > 0;
+      obj.hasAnyHealEffect = obj.hasHealEffect || obj.hasAllyHealEffect || obj.hasPartyHealEffect;
+      obj.hasPreActionEffect = obj.customAllyPreActionEffect.length > 0;
+      obj.hasActionEffect = obj.customAllyActionEffect.length > 0;
+      obj.hasTagUse = obj.onUseSkillWithTag.length > 0;
+      obj.hasReaction = obj.onReaction.length > 0;
+      obj.hasPreActionParams = obj.allyPreActionParams !== null;
+      obj.hasAllyTrigger = obj.allyTriggerSkillIds.length > 0 && obj.allyTriggerStateId > 0;
+    }
+  };
+
+  // NEW: precomputed global caches
+  DataManager.buildFastCaches = function() {
+    DataManager._hasAnyHealEffectState = false;
+    DataManager._hasAnyPartyHealEffectState = false;
+    DataManager._hasAnyReactionBlock = false;
+    DataManager._hasAnyTagUseState = false;
+    DataManager._hasAnyPreActionParams = false;
+    DataManager._hasAnyPreActionEffect = false;
+    DataManager._hasAnyActionEffect = false;
+    DataManager._hasAnyAllyTrigger = false;
+    DataManager._reactionMap = {};
+
+    for (var n = 1; n < $dataStates.length; n++) {
+      var st = $dataStates[n];
+      if (!st) continue;
+      if (st.hasHealEffect) DataManager._hasAnyHealEffectState = true;
+      if (st.hasPartyHealEffect || st.hasAllyHealEffect) DataManager._hasAnyPartyHealEffectState = true;
+      if (st.hasTagUse) DataManager._hasAnyTagUseState = true;
+      if (st.hasPreActionParams) DataManager._hasAnyPreActionParams = true;
+      if (st.hasPreActionEffect) DataManager._hasAnyPreActionEffect = true;
+      if (st.hasActionEffect) DataManager._hasAnyActionEffect = true;
+      if (st.hasAllyTrigger) DataManager._hasAnyAllyTrigger = true;
+      if (st.hasReaction) {
+        DataManager._hasAnyReactionBlock = true;
+        for (var r = 0; r < st.onReaction.length; r++) {
+          var key = String(st.onReaction[r].name).trim().toLowerCase();
+          if (!DataManager._reactionMap[key]) DataManager._reactionMap[key] = [];
+          if (DataManager._reactionMap[key].indexOf(st.id) < 0) {
+            DataManager._reactionMap[key].push(st.id);
+          }
         }
       }
     }
   };
 
   //=============================================================================
-  // NEW: hook customPopup → реакция
+  // Reaction popup hook (conditional — only installed if any reaction exists)
   //=============================================================================
   DataManager.installReactionPopupHook = function() {
     if (DataManager._reactionPopupHooked) return;
-    if (typeof Game_Battler.prototype.customPopup !== 'function') {
-      console.warn('[HealStateTriggers] customPopup not found; reaction hook skipped');
-      return;
-    }
+    if (!DataManager._hasAnyReactionBlock) return;                 // ← zero-overhead skip
+    if (typeof Game_Battler.prototype.customPopup !== 'function') return;
     var _customPopup = Game_Battler.prototype.customPopup;
     Game_Battler.prototype.customPopup = function(text) {
       _customPopup.apply(this, arguments);
-
       if (typeof text !== 'string') return;
-      if (!/!\s*$/.test(text)) return;    // реагируем только на тексты, оканчивающиеся на "!"
-
+      if (text.charCodeAt(text.length - 1) !== 33) return;         // быстрая проверка на '!'
       var triggerer = BattleManager._subject || BattleManager._healStateSubject;
-      if (!triggerer || typeof triggerer.triggerReaction !== 'function') return;
-
+      if (!triggerer || !triggerer.triggerReaction) return;
       var reactionName = text.replace(/[!\s]+$/, '').trim();
       if (!reactionName) return;
-
       triggerer.triggerReaction(reactionName, this);
     };
     DataManager._reactionPopupHooked = true;
   };
 
   //=============================================================================
-  // NEW: triggerReaction API
+  // triggerReaction — O(1) lookup через карту
   //=============================================================================
   Game_Battler.prototype.triggerReaction = function(reactionName, reactionTarget) {
     if (!reactionName) return;
     var nameLower = String(reactionName).trim().toLowerCase();
     if (!nameLower) return;
+
+    var stateIds = DataManager._reactionMap[nameLower];
+    if (!stateIds || stateIds.length === 0) return;                // ← мгновенный выход
 
     var triggerer = this;
     var allBattlers = $gameParty.members().concat($gameTroop.members());
@@ -220,10 +235,12 @@ Imported.HealStateTriggers = true;
     for (var i = 0; i < allBattlers.length; i++) {
       var owner = allBattlers[i];
       if (!owner || !owner.isAlive()) continue;
-      var states = owner.states();
-      for (var j = 0; j < states.length; j++) {
-        var state = states[j];
-        if (!state || !state.onReaction || !state.onReaction.length) continue;
+
+      for (var si = 0; si < stateIds.length; si++) {
+        var sid = stateIds[si];
+        if (!owner.isStateAffected(sid)) continue;
+        var state = $dataStates[sid];
+        if (!state || !state.onReaction) continue;
 
         for (var k = 0; k < state.onReaction.length; k++) {
           var block = state.onReaction[k];
@@ -236,7 +253,6 @@ Imported.HealStateTriggers = true;
             if (owner === triggerer) continue;
             if (owner.isActor() !== triggerer.isActor()) continue;
           }
-          // 'any' — без фильтра
 
           var user = triggerer;
           var stateOwner = owner;
@@ -248,8 +264,8 @@ Imported.HealStateTriggers = true;
           try {
             eval(block.code);
           } catch (e) {
-            console.error('[HealStateTriggers] error in reaction block (state '
-              + stateId + ', reaction "' + block.name + '")', e);
+            console.error('[HealStateTriggers] reaction error (state '
+              + stateId + ', "' + block.name + '")', e);
           }
         }
       }
@@ -257,7 +273,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // Проверка блокировки лечения
+  // BlockHealing
   //=============================================================================
   Game_BattlerBase.prototype.isHealingBlocked = function() {
     var states = this.states();
@@ -268,7 +284,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // BattleManager — сохранение действия + fallback для miss
+  // BattleManager
   //=============================================================================
   var _BattleManager_startAction = BattleManager.startAction;
   BattleManager.startAction = function() {
@@ -281,7 +297,7 @@ Imported.HealStateTriggers = true;
   var _BattleManager_endAction = BattleManager.endAction;
   BattleManager.endAction = function() {
     var action = this._tagCheckAction;
-    if (action && !action._tagUseDone) {
+    if (action && !action._tagUseDone && DataManager._hasAnyTagUseState) {
       action.processAllyTagUseEffects(null);
     }
     this._tagCheckAction = null;
@@ -289,7 +305,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // Healing Detection
+  // Healing Detection — БЕЗ двойного вызова
   //=============================================================================
   var _Game_BattlerBase_setHp = Game_BattlerBase.prototype.setHp;
   Game_BattlerBase.prototype.setHp = function(hp) {
@@ -301,12 +317,14 @@ Imported.HealStateTriggers = true;
     var healAmount = this.hp - oldHp;
     if (healAmount <= 0) return;
     if (!$gameParty.inBattle()) return;
+    if (!DataManager._hasAnyHealEffectState) return;              // ← NEW: fast exit
     if (this.processHealStateEffects) {
       var healer = BattleManager._healStateSubject || this;
       this.processHealStateEffects(healAmount, healer);
     }
   };
 
+  // gainHp hook — ТОЛЬКО для BlockHealing. НЕ вызывает processHealStateEffects (его вызывает setHp).
   var _Game_Battler_gainHp = Game_Battler.prototype.gainHp;
   Game_Battler.prototype.gainHp = function(value) {
     if (value > 0 && this.isAlive() && this.isHealingBlocked()) {
@@ -314,26 +332,26 @@ Imported.HealStateTriggers = true;
       this._result.hpAffected = true;
       return;
     }
-    _Game_Battler_gainHp.call(this, value);
-    if (value > 0 && this.processHealStateEffects) {
-      if (!$gameParty.inBattle()) return;
-      var healer = BattleManager._healStateSubject || this;
-      this.processHealStateEffects(value, healer);
-    }
+    _Game_Battler_gainHp.call(this, value);   // оригинал вызовет setHp → хук сработает один раз
   };
 
   Game_Battler.prototype.processHealStateEffects = function(value, healer) {
+    if (!DataManager._hasAnyHealEffectState) return;
     var target = this;
     var s = $gameSwitches._data;
     var v = $gameVariables._data;
+
     var states = target.states();
     for (var i = 0; i < states.length; i++) {
       var state = states[i];
-      if (!state || !state.customHealEffect || state.customHealEffect.length <= 0) continue;
+      if (!state || !state.hasHealEffect) continue;
       var user = target;
       var stateId = state.id;
-      try { eval(state.customHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomHealEffect error', e); }
+      try { eval(state.customHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomHealEffect', e); }
     }
+
+    if (!DataManager._hasAnyPartyHealEffectState) return;         // ← NEW: пропустить цикл если нечего делать
+
     var unit = target.isActor() ? $gameParty : $gameTroop;
     var members = unit.members();
     for (var m = 0; m < members.length; m++) {
@@ -342,14 +360,14 @@ Imported.HealStateTriggers = true;
       var battlerStates = battler.states();
       for (var j = 0; j < battlerStates.length; j++) {
         var state = battlerStates[j];
-        if (!state) continue;
+        if (!state || !state.hasAnyHealEffect) continue;
         var user = battler;
         var stateId = state.id;
-        if (state.customPartyHealEffect && state.customPartyHealEffect.length > 0) {
-          try { eval(state.customPartyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomPartyHealEffect error', e); }
+        if (state.hasPartyHealEffect) {
+          try { eval(state.customPartyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomPartyHealEffect', e); }
         }
-        if (battler !== target && state.customAllyHealEffect && state.customAllyHealEffect.length > 0) {
-          try { eval(state.customAllyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyHealEffect error', e); }
+        if (battler !== target && state.hasAllyHealEffect) {
+          try { eval(state.customAllyHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyHealEffect', e); }
         }
       }
     }
@@ -362,23 +380,27 @@ Imported.HealStateTriggers = true;
   Game_Action.prototype.apply = function(target) {
     if (!this._preActionDone) {
       this._preActionDone = true;
-      this.processAllyPreActionAll();
+      if (DataManager._hasAnyPreActionParams) this.processAllyPreActionAll();
     }
 
-    this.processAllyPreActionEffect(target);
+    if (DataManager._hasAnyPreActionEffect) this.processAllyPreActionEffect(target);
     _Game_Action_apply.call(this, target);
-    this.processAllyActionEffect(target);
-    this.processAllyTriggerEffects(target);
-    this.processAllyTagUseEffects(target);
+    if (DataManager._hasAnyActionEffect) this.processAllyActionEffect(target);
+
+    if (!this._allyTriggerDone && DataManager._hasAnyAllyTrigger) {   // ← NEW: once per action
+      this._allyTriggerDone = true;
+      this.processAllyTriggerEffects(target);
+    }
+    if (DataManager._hasAnyTagUseState) this.processAllyTagUseEffects(target);
   };
 
   //=============================================================================
-  // Модификаторы урона через <On Use Skill with Tag: self, X> (value-блоки)
+  // Damage value modifiers
   //=============================================================================
   var _Game_Action_makeDamageValue = Game_Action.prototype.makeDamageValue;
   Game_Action.prototype.makeDamageValue = function(target, critical) {
     var value = _Game_Action_makeDamageValue.call(this, target, critical);
-    if (value > 0) {
+    if (value > 0 && DataManager._hasAnyTagUseState) {
       value = this.processTagValueModifiers(value, target);
     }
     return value;
@@ -399,50 +421,39 @@ Imported.HealStateTriggers = true;
     var states = user.states();
     for (var i = 0; i < states.length; i++) {
       var state = states[i];
-      if (!state || !state.onUseSkillWithTag) continue;
-
-      for (var j = 0; j < state.onUseSkillWithTag.length; j++) {
-        var block = state.onUseSkillWithTag[j];
+      if (!state || !state.hasTagUse) continue;
+      var blocks = state.onUseSkillWithTag;
+      for (var j = 0; j < blocks.length; j++) {
+        var block = blocks[j];
         if (!block || !block.tag || !block.code) continue;
-
-        var scope = block.scope || 'ally';
-        if (scope !== 'self') continue;
+        if ((block.scope || 'ally') !== 'self') continue;
         if (!block.isValueModifier) continue;
-
-        var blockTagLower = String(block.tag).trim().toLowerCase();
-        if (skillTagsLower.indexOf(blockTagLower) < 0) continue;
+        if (skillTagsLower.indexOf(String(block.tag).trim().toLowerCase()) < 0) continue;
 
         var stateOwner = user;
         var stateId = state.id;
         var s = $gameSwitches._data;
         var v = $gameVariables._data;
-        try {
-          eval(block.code);
-        } catch (e) {
-          console.error('[HealStateTriggers] error in damage modifier (state ' + stateId + ')', e);
-        }
+        try { eval(block.code); } catch (e) { console.error('[HealStateTriggers] damage mod', e); }
       }
     }
-
     return value;
   };
 
   //=============================================================================
-  // Pre-Action (все цели, один раз)
+  // Pre-Action (all targets, once per action)
   //=============================================================================
   Game_Action.prototype.processAllyPreActionAll = function() {
     var user = this.subject();
     if (!user || !user.isActor() || !user.isAlive()) return;
 
     var targets = this.makeTargets();
-
     var states = user.states();
     for (var i = 0; i < states.length; i++) {
       var state = states[i];
-      if (!state || !state.allyPreActionParams) continue;
+      if (!state || !state.hasPreActionParams) continue;
 
       var p = state.allyPreActionParams;
-
       var eligible = [];
       for (var j = 0; j < targets.length; j++) {
         var t = targets[j];
@@ -460,7 +471,6 @@ Imported.HealStateTriggers = true;
       }
 
       var totalCost = eligible.length * p.costPerTarget;
-
       if (totalCost > 0 && user[p.costResource] >= totalCost) {
         if (p.costResource === 'mp') user.gainMp(-totalCost);
         else if (p.costResource === 'tp') user.gainTp(-totalCost);
@@ -479,37 +489,35 @@ Imported.HealStateTriggers = true;
 
   Game_Action.prototype.processAllyPreActionEffect = function(target) {
     var user = this.subject();
-    if (!user || !target) return;
-    if (target === user) return;
+    if (!user || !target || target === user) return;
     if (user.isActor() !== target.isActor()) return;
     if (!user.isAlive() || !target.isAlive()) return;
     var states = user.states();
     for (var i = 0; i < states.length; i++) {
       var state = states[i];
-      if (!state || !state.customAllyPreActionEffect || state.customAllyPreActionEffect.length <= 0) continue;
+      if (!state || !state.hasPreActionEffect) continue;
       var stateId = state.id;
       var s = $gameSwitches._data;
       var v = $gameVariables._data;
       var item = this.item();
-      try { eval(state.customAllyPreActionEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyPreActionEffect error', e); }
+      try { eval(state.customAllyPreActionEffect); } catch (e) { console.error('[HealStateTriggers] PreActionEffect', e); }
     }
   };
 
   Game_Action.prototype.processAllyActionEffect = function(target) {
     var user = this.subject();
-    if (!user || !target) return;
-    if (target === user) return;
+    if (!user || !target || target === user) return;
     if (user.isActor() !== target.isActor()) return;
     if (!user.isAlive() || !target.isAlive()) return;
     var states = user.states();
     for (var i = 0; i < states.length; i++) {
       var state = states[i];
-      if (!state || !state.customAllyActionEffect || state.customAllyActionEffect.length <= 0) continue;
+      if (!state || !state.hasActionEffect) continue;
       var stateId = state.id;
       var s = $gameSwitches._data;
       var v = $gameVariables._data;
       var item = this.item();
-      try { eval(state.customAllyActionEffect); } catch (e) { console.error('[HealStateTriggers] CustomAllyActionEffect error', e); }
+      try { eval(state.customAllyActionEffect); } catch (e) { console.error('[HealStateTriggers] ActionEffect', e); }
     }
   };
 
@@ -526,8 +534,7 @@ Imported.HealStateTriggers = true;
       var states = battler.states();
       for (var j = 0; j < states.length; j++) {
         var state = states[j];
-        if (!state || !state.allyTriggerSkillIds || state.allyTriggerSkillIds.length === 0) continue;
-        if (!state.allyTriggerStateId || state.allyTriggerStateId <= 0) continue;
+        if (!state || !state.hasAllyTrigger) continue;
         if (state.allyTriggerSkillIds.indexOf(skillId) >= 0) {
           battler.addState(state.allyTriggerStateId);
         }
@@ -536,7 +543,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // <On Use Skill with Tag: [scope,] TagName> — side-effect блоки
+  // <On Use Skill with Tag: [scope,] TagName> — side-effect blocks
   //=============================================================================
   Game_Action.prototype.processAllyTagUseEffects = function(target) {
     if (this._tagUseDone) return;
@@ -559,14 +566,13 @@ Imported.HealStateTriggers = true;
       var states = stateOwner.states();
       for (var j = 0; j < states.length; j++) {
         var state = states[j];
-        if (!state || !state.onUseSkillWithTag || state.onUseSkillWithTag.length === 0) continue;
-
-        for (var k = 0; k < state.onUseSkillWithTag.length; k++) {
-          var block = state.onUseSkillWithTag[k];
+        if (!state || !state.hasTagUse) continue;
+        var blocks = state.onUseSkillWithTag;
+        for (var k = 0; k < blocks.length; k++) {
+          var block = blocks[k];
           if (!block || !block.tag || !block.code) continue;
 
           var scope = block.scope || 'ally';
-
           if (scope === 'self') {
             if (block.isValueModifier) continue;
             if (stateOwner !== user) continue;
@@ -574,18 +580,13 @@ Imported.HealStateTriggers = true;
             if (stateOwner === user) continue;
           }
 
-          var blockTagLower = String(block.tag).trim().toLowerCase();
-          if (skillTagsLower.indexOf(blockTagLower) < 0) continue;
+          if (skillTagsLower.indexOf(String(block.tag).trim().toLowerCase()) < 0) continue;
 
           var stateId = state.id;
           var s = $gameSwitches._data;
           var v = $gameVariables._data;
           var value = 0;
-          try {
-            eval(block.code);
-          } catch (e) {
-            console.error('[HealStateTriggers] error in tag block (state ' + stateId + ')', e);
-          }
+          try { eval(block.code); } catch (e) { console.error('[HealStateTriggers] tag block', e); }
         }
       }
     }

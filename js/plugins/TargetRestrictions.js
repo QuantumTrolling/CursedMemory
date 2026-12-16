@@ -2,7 +2,7 @@
 // TargetRestrictions.js
 //=============================================================================
 /*:
- * @plugindesc v1.06 Target restriction notetags for skills/items + state notetag.
+ * @plugindesc v1.07 Target restriction notetags for skills/items + state notetag.
  * @author Custom
  *
  * @help
@@ -12,6 +12,8 @@
  *   <No Self and Ally Target>     - Cannot target self or allies
  *   <No Self and Enemy Target>    - Cannot target self or enemies
  *   <No Enemy Target>             - Cannot target enemies
+ *   <Only Actor: N>               - Can ONLY target allied actor with ID N
+ *   <Only Ally Actor: N>          - Same as above
  *
  * STATE NOTETAG:
  *   <No Enemy Target>             - Battler with this state cannot be
@@ -41,6 +43,7 @@ TR.parseActions = function(group) {
         var obj = group[i];
         if (!obj) continue;
         var mask = 0;
+        var onlyActor = 0;
         if (obj.note.indexOf('<') >= 0) {
             var lines = obj.note.split(/[\r\n]+/);
             for (var j = 0; j < lines.length; j++) {
@@ -51,9 +54,13 @@ TR.parseActions = function(group) {
                 else if (line.match(/<No Self and Ally Target>/i))  mask |= 4;
                 else if (line.match(/<No Self and Enemy Target>/i)) mask |= 8;
                 else if (line.match(/<No Enemy Target>/i))          mask |= 16;
+                else if (line.match(/<Only (?:Ally )?Actor[:\s]+(\d+)>/i)) {
+                    onlyActor = parseInt(RegExp.$1, 10) || 0;
+                }
             }
         }
         obj._trMask = mask;
+        obj._trOnlyActor = onlyActor;
     }
 };
 
@@ -91,13 +98,20 @@ TR.installHook = function() {
         if (!item) return true;
 
         var mask = item._trMask;
+        var onlyActor = item._trOnlyActor;
         var needState = TR._anyStateNoEnemy && (item === $dataSkills[item.id]);
-        if (!mask && !needState) return true;
+        if (!mask && !onlyActor && !needState) return true;
 
         var subject = action.subject();
         if (!subject) return true;
 
         var isSelf  = (this === subject);
+
+        if (onlyActor) {
+            if (!this.isActor() || this.actorId() !== onlyActor) return false;
+            if (!subject.isActor()) return false;
+        }
+
         var isAlly  = !isSelf && (this.isActor() === subject.isActor());
         var isEnemy = !isSelf && !isAlly;
 
