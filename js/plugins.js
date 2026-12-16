@@ -153,5 +153,5 @@ var $plugins =
 {"name":"A_fix_battlestatus_refresh","status":true,"description":"Coalesces Window_BattleStatus.refresh calls (max 1 redraw per frame).","parameters":{}},
 {"name":"A_refresh_callers","status":true,"description":"Diagnostic: counts who calls Game_Actor.refresh / Window_SkillList.refresh in battle.","parameters":{}},
 {"name":"A_fix_skilllist_refresh","status":true,"description":"Removes redundant actor refreshes while building the battle skill list.","parameters":{}},
-{"name":"A_turnSkip","status":false,"description":"","parameters":{}}
+{"name":"TargetRestrictions","status":true,"description":"v1.03 Target restriction notetags for skills/items + state notetag.","parameters":{}}
 ];

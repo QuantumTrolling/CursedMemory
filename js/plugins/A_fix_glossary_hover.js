@@ -1,5 +1,5 @@
 //=============================================================================
-// A_fix_glossary_hover.js (GlossaryUXFix v5.2 DEBUG)
+// A_fix_glossary_hover.js (GlossaryUXFix v5.2)
 // Добавлен перехват onCancelList для боевого оверлея.
 // Добавлена кнопка закрытия (img/pictures/close.png) в правом верхнем углу.
 //=============================================================================
@@ -45,7 +45,6 @@ Imported.GlossaryUXFix = true;
     'use strict';
 
     if (typeof Scene_Glossary === 'undefined') {
-		console.warn('GlossaryUXFix: Scene_Glossary не найден.');
         return;
     }
 
@@ -54,10 +53,6 @@ Imported.GlossaryUXFix = true;
     var CLOSE_MARGIN_RIGHT = Number(parameters['closeBtnMarginRight'] || 1195);
     var CLOSE_MARGIN_TOP   = Number(parameters['closeBtnMarginTop'] || 635);
     var CLOSE_SCALE        = Number(parameters['closeBtnScale'] || 1);
-
-    var DEBUG = true;
-	function log() { if (DEBUG) console.log.apply(console, arguments); }
-    log('[UXFix v5.2] Старт диагностики...');
 
     //=========================================================================
     // Расширение прототипа GlossaryOverlay
@@ -73,13 +68,11 @@ Imported.GlossaryUXFix = true;
         // === onCancelList (ПКМ в списке терминов) ===
         var _onCancelList = proto.onCancelList;
         proto.onCancelList = function() {
-            log('[BO:onCancelList] Вызван, locked=' + this._glossaryDescriptionLocked);
             // Если описание было открыто, принудительно очищаем
             if (this._glossaryDescriptionLocked && this._windows && this._windows.glossary && this._windows.glossary._itemData) {
                 this._windows.glossary.clearItem();
                 this._windows.glossary.contents.clear();
                 this._windows.glossary._itemData = null;
-                log('[BO:onCancelList] Описание очищено принудительно');
             }
             this._glossaryDescriptionLocked = false;
             this._selectedItemForColor = null;
@@ -94,12 +87,10 @@ Imported.GlossaryUXFix = true;
         // === onCancelCategory (ПКМ на уровне категорий) ===
         var _onCancelCategory = proto.onCancelCategory;
         proto.onCancelCategory = function() {
-            log('[BO:onCancelCategory] Вызван');
             if (this._windows && this._windows.glossary) {
                 this._windows.glossary.clearItem();
                 this._windows.glossary.contents.clear();
                 this._windows.glossary._itemData = null;
-                log('[BO:onCancelCategory] Описание очищено принудительно');
             }
             this._glossaryDescriptionLocked = false;
             this._selectedItemForColor = null;
@@ -109,7 +100,6 @@ Imported.GlossaryUXFix = true;
         // === onOkCategory ===
         var _onOkCategory = proto.onOkCategory;
         proto.onOkCategory = function() {
-            log('[BO:onOkCategory] Вызван');
             this._glossaryDescriptionLocked = true;
             this._selectedItemForColor = null;
             if (this._windows.list) {
@@ -123,13 +113,11 @@ Imported.GlossaryUXFix = true;
                 this._windows.list.select(-1);
             }
             if (this._windows.glossary) this._windows.glossary.clearItem();
-            log('[BO:onOkCategory] Завершён');
         };
 
         // === activateListWindow ===
         var _activateListWindow = proto.activateListWindow;
         proto.activateListWindow = function(resetIndex) {
-            log('[BO:activateListWindow] resetIndex=' + resetIndex);
             if (resetIndex) {
                 this._glossaryDescriptionLocked = true;
                 this._selectedItemForColor = null;
@@ -145,7 +133,6 @@ Imported.GlossaryUXFix = true;
                 }
                 if (this._windows.glossary) {
                     this._windows.glossary.clearItem();
-                    log('[BO:activateListWindow] clearItem вызван');
                 }
             }
         };
@@ -153,7 +140,6 @@ Imported.GlossaryUXFix = true;
         // === hide ===
         var _hide = proto.hide;
         proto.hide = function() {
-            log('[BO:hide] Вызван');
             if (this._windows && this._windows.glossary) {
                 this._windows.glossary.clearItem();
                 this._windows.glossary.contents.clear();
@@ -164,7 +150,6 @@ Imported.GlossaryUXFix = true;
 
         proto._glossaryUXExtended = true;
         _battleOverlayExtended = true;
-        log('[BO] Прототип GlossaryOverlay расширен (включая onCancelList)');
     }
 
     //=========================================================================
@@ -181,7 +166,6 @@ Imported.GlossaryUXFix = true;
             if (overlay._windows && overlay._windows.glossary) {
                 overlay._windows.glossary.clearItem();
                 overlay._windows.glossary.contents.clear();
-                log('[BO:init] Описание очищено при инициализации');
             }
         }
         return overlay._glossaryDescriptionLocked;
@@ -466,6 +450,4 @@ Imported.GlossaryUXFix = true;
         }
         _Scene_Glossary_terminate_uxfix.call(this);
     };
-
-    log('[UXFix v5.2] Инициализация завершена.');
 })();
