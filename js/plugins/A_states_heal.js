@@ -709,4 +709,30 @@ Imported.HealStateTriggers = true;
     }
   };
 
+// ============================================================================
+// GENERAL FIX: не блокировать addState из-за removedStates вне фазы действия
+// ----------------------------------------------------------------------------
+// Проблема: Game_ActionResult.removedStates копится между ходами и действиями.
+// В <Custom Turn Start Effect>, <Custom Turn End Effect>, в ручных скриптах
+// и в консоли isStateAddable(stateId) возвращает false, потому что stateId
+// уже снимался когда-то раньше. Цепочки состояний (например, «Дар солнца»)
+// рвутся: старое снято, новое не добавляется.
+//
+// Решение: проверка isStateRemoved учитывается ТОЛЬКО в фазе 'action' —
+// ровно там, где она нужна (запрет remove+add одного состояния в рамках
+// одного действия). В фазах 'turn', 'input', 'turnEnd', 'battleEnd' и вне
+// боя она игнорируется, и removedStates не мешает.
+// ============================================================================
+(function() {
+  var _isStateRemoved = Game_ActionResult.prototype.isStateRemoved;
+  Game_ActionResult.prototype.isStateRemoved = function(stateId) {
+    if (typeof BattleManager === 'undefined' ||
+        !BattleManager ||
+        BattleManager._phase !== 'action') {
+      return false;
+    }
+    return _isStateRemoved.call(this, stateId);
+  };
+})();
+
 })();

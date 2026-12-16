@@ -424,7 +424,10 @@ var Imported = Imported || {};
             : null;
     }
 
-    // 6.4. Применение bitmap с сохранением анимации и защитой от loadBitmaps.
+    // 6.4. Применение bitmap с сохранением анимации + компенсация кадра.
+    // Если state-override меняет frameSizes (высоту кадра), то при
+    // anchor.y=1 персонаж «вылезает» вверх — компенсируем через
+    // _mainSprite.y, чтобы центр тела остался на месте.
     function applyBitmapToSprite(sprite, bitmap) {
         if (!sprite) return;
         sprite._skipLoadBitmaps = true;
@@ -432,6 +435,34 @@ var Imported = Imported || {};
         var motion  = sprite._motionName;
         var pattern = sprite._pattern;
         var count   = sprite._motionCount;
+
+        // --- Компенсация высоты кадра ---
+        if (sprite._mainSprite && bitmap && bitmap.isReady && bitmap.isReady()) {
+            var battler = sprite._actor || sprite._enemy;
+            var frameSizes = (battler && battler.getSideviewFrameSizes)
+                            ? battler.getSideviewFrameSizes() : null;
+            var baseSizes  = (battler && battler.getSideviewSizes)
+                            ? battler.getSideviewSizes() : null;
+
+            if (frameSizes && baseSizes &&
+                frameSizes[1] > 0 && baseSizes[1] > 0 &&
+                bitmap.height > 0) {
+                var baseH  = bitmap.height / baseSizes[1];
+                var frameH = bitmap.height / frameSizes[1];
+                var deltaH = frameH - baseH;
+
+                // Сдвигаем на половину разницы: центр тела остаётся на той же
+                // экранной Y. Если кадр стал больше — _mainSprite поднимаем
+                // (компенсация «вылезания» вверх).
+                if (Math.abs(deltaH) > 0.5) {
+                    sprite._mainSprite.y = -(deltaH / 2);
+                } else {
+                    sprite._mainSprite.y = 0;
+                }
+            } else {
+                sprite._mainSprite.y = 0;
+            }
+        }
 
         if (sprite._mainSprite) {
             sprite._mainSprite.bitmap = bitmap;
@@ -511,9 +542,10 @@ var Imported = Imported || {};
                 : null;
             if (baseName) {
                 applyBitmapToSprite(sprite, ImageManager.loadSvActor(baseName));
+                // сброс компенсации кадра
+                if (sprite._mainSprite) sprite._mainSprite.y = 0;
             }
         }
-    };
 
     var _Game_Battler_initialize = Game_Battler.prototype.initialize;
     Game_Battler.prototype.initialize = function() {
@@ -629,46 +661,83 @@ var Imported = Imported || {};
             }
         };
     }
-
     // ==================================================================
-    // 8. DEPTH SORTING - передние баттлеры поверх задних
+    // 8. DEPTH SORTING v2 — принудительная сортировка + визуальный низ
     // ==================================================================
-    // Проблема: в RPG Maker MV спрайты баттлеров лежат в _battleField
-    // в порядке партии/трупы, а не по Y-координате. Из-за этого задний
-    // персонаж (меньше Y, дальше от камеры), но с большим индексом
-    // рисуется ПОВЕРХ переднего. Включаем сортировку по Y через zIndex.
     (function() {
-        var _Spriteset_Battle_updateDepth = Spriteset_Battle.prototype.update;
-        Spriteset_Battle.prototype.update = function() {
-            _Spriteset_Battle_updateDepth.call(this);
+        // Вычисляет визуальный низ спрайта (экранную Y «ног»).
+        // Учитывает:
+        //  - _mainSprite.y (смещение внутреннего спрайта)
+        //  - anchor.y (если по какой-то причине != 1)
+        //  - высоту кадра с учётом state-override
+        function getSpriteVisualBottom(sp) {
+            if (!sp) return 0;
+            var y = sp.y || 0;
 
+            if (sp._mainSprite) {
+                y += (sp._mainSprite.y || 0);
+            }
+
+            var aY = sp.anchor ? sp.anchor.y : 1;
+            if (aY !== 1) {
+                var bmp = (sp._mainSprite && sp._mainSprite.bitmap) || sp.bitmap;
+                var frameH = 0;
+                if (bmp && bmp.isReady && bmp.isReady() && bmp.height > 0) {
+                    var battler = sp._actor || sp._enemy;
+                    var sizes = (battler && battler.getSideviewFrameSizes)
+                                ? battler.getSideviewFrameSizes() : null;
+                    if (sizes && sizes[1] > 0) frameH = bmp.height / sizes[1];
+                    else frameH = bmp.height;
+                }
+                if (frameH > 0) y += (1 - aY) * frameH;
+            }
+            return y;
+        }
+
+        var _Spriteset_Battle_update = Spriteset_Battle.prototype.update;
+        Spriteset_Battle.prototype.update = function() {
+            _Spriteset_Battle_update.call(this);
             if (!this._battleField) return;
 
             this._battleField.sortableChildren = true;
 
-            // Баттлеры: чем больше Y (ниже на экране) — тем ближе к камере,
-            // тем выше zIndex и тем позже рисуется.
+            // --- 1. Назначаем zIndex с шагом 10 (исключаем ничьи) ---
             var battlers = this.battlerSprites();
             for (var i = 0; i < battlers.length; i++) {
                 var sp = battlers[i];
-                if (sp && sp.parent === this._battleField) {
-                    sp.zIndex = Math.round(sp.y);
+                if (!sp || sp.parent !== this._battleField) continue;
+                sp.zIndex = Math.round(getSpriteVisualBottom(sp) * 10);
+            }
+
+            // --- 2. ПРИНУДИТЕЛЬНАЯ сортировка children ---
+            // PIXI `sortableChildren` иногда «теряется», если другой плагин
+            // реорder-ит массив children между update() и render(). Делаем
+            // это сами — гарантирует, что порядок отрисовки совпадает
+            // с нашими zIndex.
+            var kids = this._battleField.children;
+            if (kids && kids.length > 1) {
+                var needSort = false;
+                for (var k = 1; k < kids.length; k++) {
+                    if ((kids[k].zIndex || 0) < (kids[k - 1].zIndex || 0)) {
+                        needSort = true; break;
+                    }
+                }
+                if (needSort) {
+                    kids.sort(function(a, b) {
+                        return (a.zIndex || 0) - (b.zIndex || 0);
+                    });
                 }
             }
 
-            // Окна слабостей врагов (Olivia) — всегда поверх своих врагов.
-            // BattleZoom.js переносит их в _battleField, поэтому сортируем
-            // и их тоже, иначе они уйдут под спрайты с большим Y.
+            // --- 3. Окна слабостей врагов — поверх всего ---
             if (this._enemySprites) {
                 for (var j = 0; j < this._enemySprites.length; j++) {
                     var es = this._enemySprites[j];
                     if (es && es._weaknessWindow &&
                         es._weaknessWindow.parent === this._battleField) {
-                        es._weaknessWindow.zIndex = 100000 + Math.round(es.y);
+                        es._weaknessWindow.zIndex = 1000000 + Math.round(es.y);
                     }
                 }
             }
         };
     })();
-
-})();
