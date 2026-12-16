@@ -1,24 +1,12 @@
 /*:
- * @plugindesc (v1.0.2) Addon for YED_SideviewBattler - State Condition Overrides (no sprite shift, no flicker).
+ * @plugindesc (v1.0.3) Addon for YED_SideviewBattler - State Condition Overrides (fixed depth sort + enemy state swaps).
  * @author YED + Mod
  * @requires YED_SideviewBattler
  *
  * @help
  * ============================================================================
- * YED Sideview Battler - State Condition Override Addon
+ * YED Sideview Battler - State Condition Override Addon (FIXED)
  * ============================================================================
- *
- * Полностью повторяет функционал v1.3.0 (условные суффиксы |a:ID|e:ID|s:ID),
- * но НЕ СДВИГАЕТ спрайт персонажа при изменении размера кадра в состоянии.
- * Размер кадра используется только для нарезки спрайта, а позиционирование
- * всегда рассчитывается по базовому размеру из нотетегов актёра/врага.
- *
- * Дополнительно включает фиксы из A_fix_sv_actors:
- *  - battlerName для актёров/врагов всегда возвращает базовый файл;
- *  - refresh() автоматически подменяет bitmap спрайта при смене состояния
- *    с сохранением текущей анимации;
- *  - предзагрузка всех спрайтов при загрузке БД;
- *  - защита от повторного loadBitmaps во время подмены.
  *
  * Порядок загрузки:
  * 1. YED_SideviewBattler (v1.2.1 или v1.3.0)
@@ -333,16 +321,14 @@ var Imported = Imported || {};
     // 5. РАЗДЕЛЕНИЕ РАЗМЕРА ДЛЯ НАРЕЗКИ И ПОЗИЦИОНИРОВАНИЯ
     // ==================================================================
 
-    // 5.1. getSideviewSizes теперь ВСЕГДА возвращает базовый размер
-    //      (используется движком для позиционирования спрайта).
+    // 5.1. getSideviewSizes всегда возвращает базовый размер (для позиционирования).
     var _Game_Battler_getSideviewSizes = Game_Battler.prototype.getSideviewSizes;
     Game_Battler.prototype.getSideviewSizes = function() {
         if (!this.isSideviewBattler()) return null;
         return this.getSideviewBattler().sizes;
     };
 
-    // 5.2. Новый метод для получения размера кадра с учётом состояния.
-    //      Используется только для нарезки спрайта (setFrame).
+    // 5.2. Размер кадра с учётом состояния (для нарезки).
     Game_Battler.prototype.getSideviewFrameSizes = function() {
         var override = this.getActiveStateOverride();
         if (override && override.sizes !== null) return override.sizes;
@@ -352,22 +338,46 @@ var Imported = Imported || {};
     };
 
     // ==================================================================
-    // 5.3. frameSizes в спрайтах — нарезка с учётом готовности битмапа
+    // 5.3. frameSizes в спрайтах — нарезка с защитой
     // ==================================================================
-
-    // Возвращает безопасный размер кадра: если битмап ещё не загрузился
-    // (ширина 0) или меньше одного кадра нового размера — откатываемся
-    // на базовый размер, чтобы движок не нарезал старую картинку "новой"
-    // сеткой и не показывал её целиком.
     function safeFrameSizes(battler, currentBitmap) {
-        var sizes = battler.getSideviewFrameSizes();
-        if (!sizes) return sizes;
+        if (!battler) return null;
+
+        var stateSizes = battler.getSideviewFrameSizes();
+        var baseSizes  = battler.getSideviewSizes();
+
+        if (!stateSizes) return baseSizes;
 
         var bmp = currentBitmap;
-        if (bmp && bmp.width > 0 && bmp.width < sizes[0]) {
-            return battler.getSideviewSizes();
+        if (!bmp || bmp.width === 0 || bmp.height === 0) {
+            // Битмап ещё не загружен — используем базовый размер.
+            return baseSizes;
         }
-        return sizes;
+
+        // Битмап меньше одного кадра состояния → скорее всего, ещё
+        // активен базовый битмап, а sizes уже от состояния.
+        if (bmp.width < stateSizes[0] || bmp.height < stateSizes[1]) {
+            if (baseSizes &&
+                bmp.width  >= baseSizes[0] &&
+                bmp.height >= baseSizes[1]) {
+                return baseSizes;
+            }
+            return stateSizes;
+        }
+
+        // Защита от «весь лист как один кадр» — если stateSizes делает
+        // ровно 1x1 (весь битмап = один кадр), это почти всегда ошибка
+        // конфигурации состояния. Предупреждаем, но не ломаем.
+        if (bmp.width === stateSizes[0] && bmp.height === stateSizes[1] &&
+            baseSizes && (bmp.width > baseSizes[0] || bmp.height > baseSizes[1])) {
+            console.warn('[YED_SVB_StateCond] State Sizes == whole bitmap (1×1 frame). ' +
+                         'Check your <Sideview Battler State Size: …> tag — ' +
+                         'it should be frame pixel dimensions, not sheet dimensions.');
+            // Пытаемся спасти ситуацию базовыми размерами.
+            return baseSizes;
+        }
+
+        return stateSizes;
     }
 
     Sprite_Actor.prototype.frameSizes = function() {
@@ -384,8 +394,7 @@ var Imported = Imported || {};
     // 6. ФИКСЫ ИЗ A_fix_sv_actors
     // ==================================================================
 
-    // 6.1. battlerName для актёров/врагов — всегда базовый файл.
-    //      Состояние применяется отдельно через refresh() + getStateOverrideFilename.
+    // 6.1. battlerName — всегда базовый файл.
     var _Game_Actor_battlerName = Game_Actor.prototype.battlerName;
     Game_Actor.prototype.battlerName = function() {
         if (this.isSideviewBattler()) {
@@ -402,14 +411,14 @@ var Imported = Imported || {};
         return _Game_Enemy_battlerName.call(this);
     };
 
-    // 6.2. Получение имени из состояния (для ручной замены в refresh).
+    // 6.2. Имя файла из состояния.
     Game_Battler.prototype.getStateOverrideFilename = function() {
         var override = this.getActiveStateOverride();
         if (override && override.filename !== null) return override.filename;
         return null;
     };
 
-    // 6.3. Поиск спрайта бойца в текущем сценовом Spriteset.
+    // 6.3. Поиск спрайта в сценовом Spriteset.
     function getSprite(battler) {
         var scene = SceneManager._scene;
         if (!scene || !scene._spriteset) return null;
@@ -424,10 +433,8 @@ var Imported = Imported || {};
             : null;
     }
 
-    // 6.4. Применение bitmap с сохранением анимации + компенсация кадра.
-    // Если state-override меняет frameSizes (высоту кадра), то при
-    // anchor.y=1 персонаж «вылезает» вверх — компенсируем через
-    // _mainSprite.y, чтобы центр тела остался на месте.
+    // 6.4. Применение bitmap с сохранением анимации.
+    //      БЕЗ компенсации _mainSprite.y (это была причина «пропадания»).
     function applyBitmapToSprite(sprite, bitmap) {
         if (!sprite) return;
         sprite._skipLoadBitmaps = true;
@@ -436,38 +443,14 @@ var Imported = Imported || {};
         var pattern = sprite._pattern;
         var count   = sprite._motionCount;
 
-        // --- Компенсация высоты кадра ---
-        if (sprite._mainSprite && bitmap && bitmap.isReady && bitmap.isReady()) {
-            var battler = sprite._actor || sprite._enemy;
-            var frameSizes = (battler && battler.getSideviewFrameSizes)
-                            ? battler.getSideviewFrameSizes() : null;
-            var baseSizes  = (battler && battler.getSideviewSizes)
-                            ? battler.getSideviewSizes() : null;
-
-            if (frameSizes && baseSizes &&
-                frameSizes[1] > 0 && baseSizes[1] > 0 &&
-                bitmap.height > 0) {
-                var baseH  = bitmap.height / baseSizes[1];
-                var frameH = bitmap.height / frameSizes[1];
-                var deltaH = frameH - baseH;
-
-                // Сдвигаем на половину разницы: центр тела остаётся на той же
-                // экранной Y. Если кадр стал больше — _mainSprite поднимаем
-                // (компенсация «вылезания» вверх).
-                if (Math.abs(deltaH) > 0.5) {
-                    sprite._mainSprite.y = -(deltaH / 2);
-                } else {
-                    sprite._mainSprite.y = 0;
-                }
-            } else {
-                sprite._mainSprite.y = 0;
-            }
-        }
-
         if (sprite._mainSprite) {
-            sprite._mainSprite.bitmap = bitmap;
+            if (sprite._mainSprite.bitmap !== bitmap) {
+                sprite._mainSprite.bitmap = bitmap;
+            }
         } else if (sprite.bitmap) {
-            sprite.bitmap = bitmap;
+            if (sprite.bitmap !== bitmap) {
+                sprite.bitmap = bitmap;
+            }
         }
 
         if (motion) {
@@ -480,10 +463,10 @@ var Imported = Imported || {};
         sprite._skipLoadBitmaps = false;
     }
 
-    // 6.5. Предзагрузка всех возможных спрайтов (сбор из БД).
+    // 6.5. Предзагрузка всех возможных спрайтов — ФИКС: массив _sideviewBattlerOverrides.
     function preloadAll() {
         var set = new Set();
-        var i, a, e, s;
+        var i, a, e, s, j, o;
 
         for (i = 1; i < $dataActors.length; i++) {
             a = $dataActors[i];
@@ -499,18 +482,19 @@ var Imported = Imported || {};
         }
         for (i = 1; i < $dataStates.length; i++) {
             s = $dataStates[i];
-            if (s && s._sideviewBattlerOverride && s._sideviewBattlerOverride.filename) {
-                set.add(s._sideviewBattlerOverride.filename);
+            if (!s || !s._sideviewBattlerOverrides) continue;
+            for (j = 0; j < s._sideviewBattlerOverrides.length; j++) {
+                o = s._sideviewBattlerOverrides[j];
+                if (o && o.filename) set.add(o.filename);
             }
         }
 
         set.forEach(function(f) {
-            // loadSvActor сам ставит в очередь загрузки — пустой listener не нужен.
             ImageManager.loadSvActor(f);
         });
     }
 
-    // 6.6. Реакция на смену состояния: подмена bitmap у спрайта.
+    // 6.6. Реакция на смену состояния.
     var _Game_Battler_refresh = Game_Battler.prototype.refresh;
     Game_Battler.prototype.refresh = function() {
         _Game_Battler_refresh.call(this);
@@ -528,7 +512,6 @@ var Imported = Imported || {};
             if (bmp.isReady()) {
                 applyBitmapToSprite(sprite, bmp);
             } else {
-                // старый bitmap остаётся до готовности нового
                 var self = this;
                 bmp.addLoadListener(function() {
                     var currentSprite = getSprite(self);
@@ -536,16 +519,14 @@ var Imported = Imported || {};
                 });
             }
         } else {
-            // возвращаем базовый спрайт
             var baseName = this.isSideviewBattler()
                 ? this.getSideviewBattler().filename
                 : null;
             if (baseName) {
                 applyBitmapToSprite(sprite, ImageManager.loadSvActor(baseName));
-                // сброс компенсации кадра
-                if (sprite._mainSprite) sprite._mainSprite.y = 0;
             }
         }
+    };
 
     var _Game_Battler_initialize = Game_Battler.prototype.initialize;
     Game_Battler.prototype.initialize = function() {
@@ -553,7 +534,7 @@ var Imported = Imported || {};
         this._lastAppliedStateFilename = null;
     };
 
-    // 6.7. Блокируем loadBitmaps на время подмены bitmap.
+    // 6.7. Блокируем loadBitmaps во время подмены bitmap.
     var _Sprite_Actor_loadBitmaps = Sprite_Actor.prototype.loadBitmaps;
     Sprite_Actor.prototype.loadBitmaps = function() {
         if (this._skipLoadBitmaps) return;
@@ -566,7 +547,7 @@ var Imported = Imported || {};
         _Sprite_Enemy_loadBitmaps.call(this);
     };
 
-    // 6.8. Инициализация флага _skipLoadBitmaps на спрайтах.
+    // 6.8. Инициализация флага.
     var _Sprite_Actor_initMembers = Sprite_Actor.prototype.initMembers;
     Sprite_Actor.prototype.initMembers = function() {
         _Sprite_Actor_initMembers.call(this);
@@ -614,16 +595,23 @@ var Imported = Imported || {};
             return _Game_Enemy_isSVEnemy.call(this);
         };
 
-        // 7.2. Подменяем имя файла, которое Yanfly берёт из метаданных.
+        // 7.2. svBattlerName — тоже с учётом состояния.
         if (Game_Enemy.prototype.svBattlerName) {
             var _Game_Enemy_svBattlerName = Game_Enemy.prototype.svBattlerName;
             Game_Enemy.prototype.svBattlerName = function() {
-                if (this.isSideviewBattler()) return this.getSideviewFilename();
+                if (this.isSideviewBattler()) {
+                    // ФИКС: сначала проверяем состояние
+                    var stateName = this.getStateOverrideFilename
+                        ? this.getStateOverrideFilename()
+                        : null;
+                    if (stateName) return stateName;
+                    return this.getSideviewFilename();
+                }
                 return _Game_Enemy_svBattlerName.call(this);
             };
         }
 
-        // 7.3. Синхронизация битмапа + защита от флипа при смене спрайта.
+        // 7.3. Синхронизация битмапа — ФИКС: не сбрасываем на базовый каждый кадр.
         var _Sprite_Enemy_updateBitmap = Sprite_Enemy.prototype.updateBitmap;
         Sprite_Enemy.prototype.updateBitmap = function() {
             var prevSX  = this.scale.x;
@@ -634,15 +622,22 @@ var Imported = Imported || {};
             _Sprite_Enemy_updateBitmap.call(this);
 
             if (this._enemy && this._enemy.isSVEnemy() && this._mainSprite) {
-                var name = this._enemy.getSideviewFilename();
+                // ФИКС: приоритет у имени из активного состояния
+                var stateName = this._enemy.getStateOverrideFilename
+                    ? this._enemy.getStateOverrideFilename()
+                    : null;
+                var name = stateName || this._enemy.getSideviewFilename();
+
                 if (name) {
-                    this._mainSprite.bitmap = ImageManager.loadSvActor(name);
+                    var bmp = ImageManager.loadSvActor(name);
+                    if (this._mainSprite.bitmap !== bmp) {
+                        this._mainSprite.bitmap = bmp;
+                    }
                     this._frameSizesFilename = name;
                 }
             }
 
-            // Yanfly / движок могли сбросить scale на MV-дефолт (-1) —
-            // возвращаем то, что было до смены битмапа.
+            // Возврат scale — Yanfly мог сбросить на -1.
             this.scale.x = prevSX;
             this.scale.y = prevSY;
             if (this._mainSprite) {
@@ -651,25 +646,21 @@ var Imported = Imported || {};
             }
         };
 
-        // 7.4. Страховка на каждом кадре: YED-спрайты не отражаем.
+        // 7.4. Страховка от флипа.
         var _Sprite_Enemy_updatePosition = Sprite_Enemy.prototype.updatePosition;
         Sprite_Enemy.prototype.updatePosition = function() {
             _Sprite_Enemy_updatePosition.call(this);
             if (this._enemy && this._enemy.isSideviewBattler && this._enemy.isSideviewBattler()) {
-                // Спрайты в файле уже смотрят в нужную сторону — флип не нужен.
                 this.scale.x = 1;
             }
         };
     }
+
     // ==================================================================
-    // 8. DEPTH SORTING v2 — принудительная сортировка + визуальный низ
+    // 8. DEPTH SORTING — принудительная сортировка + визуальный низ
     // ==================================================================
     (function() {
         // Вычисляет визуальный низ спрайта (экранную Y «ног»).
-        // Учитывает:
-        //  - _mainSprite.y (смещение внутреннего спрайта)
-        //  - anchor.y (если по какой-то причине != 1)
-        //  - высоту кадра с учётом state-override
         function getSpriteVisualBottom(sp) {
             if (!sp) return 0;
             var y = sp.y || 0;
@@ -701,7 +692,7 @@ var Imported = Imported || {};
 
             this._battleField.sortableChildren = true;
 
-            // --- 1. Назначаем zIndex с шагом 10 (исключаем ничьи) ---
+            // --- 1. zIndex с шагом 10 (исключаем ничьи) ---
             var battlers = this.battlerSprites();
             for (var i = 0; i < battlers.length; i++) {
                 var sp = battlers[i];
@@ -710,10 +701,6 @@ var Imported = Imported || {};
             }
 
             // --- 2. ПРИНУДИТЕЛЬНАЯ сортировка children ---
-            // PIXI `sortableChildren` иногда «теряется», если другой плагин
-            // реорder-ит массив children между update() и render(). Делаем
-            // это сами — гарантирует, что порядок отрисовки совпадает
-            // с нашими zIndex.
             var kids = this._battleField.children;
             if (kids && kids.length > 1) {
                 var needSort = false;
@@ -741,3 +728,5 @@ var Imported = Imported || {};
             }
         };
     })();
+
+})();
