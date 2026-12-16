@@ -1,16 +1,112 @@
 // =============================================================================
-// Heal State Triggers (Extended) — Optimized
+// Heal State Triggers (Extended) — with Reaction Groups
 // For RPG Maker MV
 // Requires YEP_BuffsStatesCore
+// =============================================================================
+// Groups: define in plugin parameters. Format per line:
+//   "GroupName: Reaction1, Reaction2, ..."
+// Then in a state notebox:
+//   <On Reaction GroupName: self>
+//     ...code...
+//   </On Reaction GroupName: self>
+// Fires if ANY reaction listed in the group is triggered.
 // =============================================================================
 
 var Imported = Imported || {};
 Imported.HealStateTriggers = true;
 
+/*:
+ * @title Heal State Triggers — Reaction Groups
+ * @filename A_states_heal
+ * @plugindesc Extends state triggers with reaction groups.
+ * Requires YEP_BuffsStatesCore.
+ *
+ * @param ---Reaction Groups---
+ * @default
+ *
+ * @param Reaction Groups
+ * @parent ---Reaction Groups---
+ * @desc One entry per group. Format: "GroupName: Reaction1, Reaction2, ..."
+ * Example: "with Water: Charged, Water Swirl, Frozen"
+ * @type text[]
+ * @default ["with Water: Charged, Water Swirl, Frozen"]
+ *
+ * @help
+ * ============================================================================
+ * Reaction groups
+ * ============================================================================
+ * Each entry in "Reaction Groups" defines one group. Group name on the left
+ * of the colon, members (comma-separated) on the right.
+ *
+ * Example group:   "with Water: Charged, Water Swirl, Frozen"
+ *
+ * Then in ANY state's notebox you can use the group name as if it were a
+ * reaction name:
+ *
+ *   <On Reaction with Water: self>
+ *     stateOwner.addState(198);
+ *     stateOwner.gainMp(2);
+ *   </On Reaction with Water: self>
+ *
+ * This block will fire whenever "Charged!", "Water Swirl!" or "Frozen!"
+ * popup is triggered.
+ *
+ * You can also keep using direct reaction names as before:
+ *   <On Reaction Charged: self>...</On Reaction Charged: self>
+ *
+ * Scopes (same as before):
+ *   self  — owner of the state is the triggerer
+ *   ally  — owner of the state is a different battler on the SAME side
+ *   any   — fires regardless of who triggered
+ *
+ * Inside the eval:
+ *   user, stateOwner, state, stateId, reactionTarget, s, v
+ * ============================================================================
+ */
+
 (function() {
 
   //=============================================================================
-  // DataManager — parsing + precomputed flags
+  // Parse Reaction Groups from plugin parameters
+  //=============================================================================
+  function parseReactionGroupsParam() {
+    var raw = PluginManager.parameters('A_states_heal')['Reaction Groups'];
+    if (typeof raw === 'string') {
+      var t = raw.trim();
+      if (t) {
+        try { raw = JSON.parse(t); } catch (e) { raw = []; }
+      } else {
+        raw = [];
+      }
+    }
+    if (!Array.isArray(raw)) raw = [];
+
+    var groups = {};
+    for (var i = 0; i < raw.length; i++) {
+      var line = String(raw[i] == null ? '' : raw[i]).trim();
+      if (!line) continue;
+      var sep = line.indexOf(':');
+      if (sep < 0) sep = line.indexOf('=');
+      if (sep < 0) continue;
+      var gName = line.slice(0, sep).trim().toLowerCase();
+      if (!gName) continue;
+      var membersRaw = line.slice(sep + 1).trim();
+      var members = membersRaw.split(',')
+        .map(function(s) { return s.trim().toLowerCase(); })
+        .filter(function(s) { return s.length > 0; });
+      if (members.length === 0) continue;
+      if (!groups[gName]) groups[gName] = [];
+      for (var m = 0; m < members.length; m++) {
+        if (groups[gName].indexOf(members[m]) < 0) groups[gName].push(members[m]);
+      }
+    }
+    return groups;
+  }
+
+  DataManager._reactionGroups = parseReactionGroupsParam();
+
+  //=============================================================================
+  // DataManager
   //=============================================================================
   var _DataManager_isDatabaseLoaded = DataManager.isDatabaseLoaded;
   DataManager.isDatabaseLoaded = function() {
@@ -18,8 +114,8 @@ Imported.HealStateTriggers = true;
     if (!DataManager._HealStateTriggersLoaded) {
       this.processHealStateNotetags($dataStates);
       this.processSkillTags($dataSkills);
-      this.buildFastCaches();                          // NEW
-      this.installReactionPopupHook();                 // NEW (conditional)
+      this.buildFastCaches();
+      this.installReactionPopupHook();
       DataManager._HealStateTriggersLoaded = true;
     }
     return true;
@@ -148,7 +244,6 @@ Imported.HealStateTriggers = true;
         }
       }
 
-      // ---- Per-state fast flags (NEW) ----
       obj.hasHealEffect = obj.customHealEffect.length > 0;
       obj.hasAllyHealEffect = obj.customAllyHealEffect.length > 0;
       obj.hasPartyHealEffect = obj.customPartyHealEffect.length > 0;
@@ -162,7 +257,9 @@ Imported.HealStateTriggers = true;
     }
   };
 
-  // NEW: precomputed global caches
+  //=============================================================================
+  // Fast caches + reaction map (with group expansion)
+  //=============================================================================
   DataManager.buildFastCaches = function() {
     DataManager._hasAnyHealEffectState = false;
     DataManager._hasAnyPartyHealEffectState = false;
@@ -172,7 +269,19 @@ Imported.HealStateTriggers = true;
     DataManager._hasAnyPreActionEffect = false;
     DataManager._hasAnyActionEffect = false;
     DataManager._hasAnyAllyTrigger = false;
+
+    // reactionNameLower -> [{ stateId, blockIndex }, ...]
     DataManager._reactionMap = {};
+
+    function addEntry(key, stateId, blockIndex) {
+      if (!key) return;
+      var arr = DataManager._reactionMap[key];
+      if (!arr) { arr = DataManager._reactionMap[key] = []; }
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].stateId === stateId && arr[i].blockIndex === blockIndex) return;
+      }
+      arr.push({ stateId: stateId, blockIndex: blockIndex });
+    }
 
     for (var n = 1; n < $dataStates.length; n++) {
       var st = $dataStates[n];
@@ -184,13 +293,24 @@ Imported.HealStateTriggers = true;
       if (st.hasPreActionEffect) DataManager._hasAnyPreActionEffect = true;
       if (st.hasActionEffect) DataManager._hasAnyActionEffect = true;
       if (st.hasAllyTrigger) DataManager._hasAnyAllyTrigger = true;
+
       if (st.hasReaction) {
         DataManager._hasAnyReactionBlock = true;
+
         for (var r = 0; r < st.onReaction.length; r++) {
-          var key = String(st.onReaction[r].name).trim().toLowerCase();
-          if (!DataManager._reactionMap[key]) DataManager._reactionMap[key] = [];
-          if (DataManager._reactionMap[key].indexOf(st.id) < 0) {
-            DataManager._reactionMap[key].push(st.id);
+          var block = st.onReaction[r];
+          var nameLower = String(block.name).trim().toLowerCase();
+          if (!nameLower) continue;
+
+          // 1) Direct match
+          addEntry(nameLower, st.id, r);
+
+          // 2) Group expansion: if block.name is a group, add under all members
+          var groupMembers = DataManager._reactionGroups[nameLower];
+          if (groupMembers) {
+            for (var g = 0; g < groupMembers.length; g++) {
+              addEntry(groupMembers[g], st.id, r);
+            }
           }
         }
       }
@@ -198,17 +318,18 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // Reaction popup hook (conditional — only installed if any reaction exists)
+  // Reaction popup hook (conditional)
   //=============================================================================
   DataManager.installReactionPopupHook = function() {
     if (DataManager._reactionPopupHooked) return;
-    if (!DataManager._hasAnyReactionBlock) return;                 // ← zero-overhead skip
+    if (!DataManager._hasAnyReactionBlock) return;
     if (typeof Game_Battler.prototype.customPopup !== 'function') return;
+
     var _customPopup = Game_Battler.prototype.customPopup;
     Game_Battler.prototype.customPopup = function(text) {
       _customPopup.apply(this, arguments);
       if (typeof text !== 'string') return;
-      if (text.charCodeAt(text.length - 1) !== 33) return;         // быстрая проверка на '!'
+      if (text.charCodeAt(text.length - 1) !== 33) return; // must end with '!'
       var triggerer = BattleManager._subject || BattleManager._healStateSubject;
       if (!triggerer || !triggerer.triggerReaction) return;
       var reactionName = text.replace(/[!\s]+$/, '').trim();
@@ -219,15 +340,15 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // triggerReaction — O(1) lookup через карту
+  // triggerReaction — O(1) lookup + group-aware
   //=============================================================================
   Game_Battler.prototype.triggerReaction = function(reactionName, reactionTarget) {
     if (!reactionName) return;
     var nameLower = String(reactionName).trim().toLowerCase();
     if (!nameLower) return;
 
-    var stateIds = DataManager._reactionMap[nameLower];
-    if (!stateIds || stateIds.length === 0) return;                // ← мгновенный выход
+    var entries = DataManager._reactionMap[nameLower];
+    if (!entries || entries.length === 0) return;
 
     var triggerer = this;
     var allBattlers = $gameParty.members().concat($gameTroop.members());
@@ -236,37 +357,34 @@ Imported.HealStateTriggers = true;
       var owner = allBattlers[i];
       if (!owner || !owner.isAlive()) continue;
 
-      for (var si = 0; si < stateIds.length; si++) {
-        var sid = stateIds[si];
-        if (!owner.isStateAffected(sid)) continue;
-        var state = $dataStates[sid];
+      for (var e = 0; e < entries.length; e++) {
+        var entry = entries[e];
+        if (!owner.isStateAffected(entry.stateId)) continue;
+
+        var state = $dataStates[entry.stateId];
         if (!state || !state.onReaction) continue;
+        var block = state.onReaction[entry.blockIndex];
+        if (!block || !block.code) continue;
 
-        for (var k = 0; k < state.onReaction.length; k++) {
-          var block = state.onReaction[k];
-          if (!block || !block.code) continue;
-          if (String(block.name).trim().toLowerCase() !== nameLower) continue;
+        var scope = block.scope || 'self';
+        if (scope === 'self' && owner !== triggerer) continue;
+        if (scope === 'ally') {
+          if (owner === triggerer) continue;
+          if (owner.isActor() !== triggerer.isActor()) continue;
+        }
 
-          var scope = block.scope || 'self';
-          if (scope === 'self' && owner !== triggerer) continue;
-          if (scope === 'ally') {
-            if (owner === triggerer) continue;
-            if (owner.isActor() !== triggerer.isActor()) continue;
-          }
+        var user = triggerer;
+        var stateOwner = owner;
+        var stateId = state.id;
+        var reactionTarget = reactionTarget || null;
+        var s = $gameSwitches._data;
+        var v = $gameVariables._data;
 
-          var user = triggerer;
-          var stateOwner = owner;
-          var stateId = state.id;
-          var reactionTarget = reactionTarget || null;
-          var s = $gameSwitches._data;
-          var v = $gameVariables._data;
-
-          try {
-            eval(block.code);
-          } catch (e) {
-            console.error('[HealStateTriggers] reaction error (state '
-              + stateId + ', "' + block.name + '")', e);
-          }
+        try {
+          eval(block.code);
+        } catch (err) {
+          console.error('[HealStateTriggers] reaction error (state '
+            + stateId + ', block "' + block.name + '")', err);
         }
       }
     }
@@ -305,7 +423,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // Healing Detection — БЕЗ двойного вызова
+  // Healing Detection
   //=============================================================================
   var _Game_BattlerBase_setHp = Game_BattlerBase.prototype.setHp;
   Game_BattlerBase.prototype.setHp = function(hp) {
@@ -317,14 +435,13 @@ Imported.HealStateTriggers = true;
     var healAmount = this.hp - oldHp;
     if (healAmount <= 0) return;
     if (!$gameParty.inBattle()) return;
-    if (!DataManager._hasAnyHealEffectState) return;              // ← NEW: fast exit
+    if (!DataManager._hasAnyHealEffectState) return;
     if (this.processHealStateEffects) {
       var healer = BattleManager._healStateSubject || this;
       this.processHealStateEffects(healAmount, healer);
     }
   };
 
-  // gainHp hook — ТОЛЬКО для BlockHealing. НЕ вызывает processHealStateEffects (его вызывает setHp).
   var _Game_Battler_gainHp = Game_Battler.prototype.gainHp;
   Game_Battler.prototype.gainHp = function(value) {
     if (value > 0 && this.isAlive() && this.isHealingBlocked()) {
@@ -332,7 +449,7 @@ Imported.HealStateTriggers = true;
       this._result.hpAffected = true;
       return;
     }
-    _Game_Battler_gainHp.call(this, value);   // оригинал вызовет setHp → хук сработает один раз
+    _Game_Battler_gainHp.call(this, value);
   };
 
   Game_Battler.prototype.processHealStateEffects = function(value, healer) {
@@ -350,7 +467,7 @@ Imported.HealStateTriggers = true;
       try { eval(state.customHealEffect); } catch (e) { console.error('[HealStateTriggers] CustomHealEffect', e); }
     }
 
-    if (!DataManager._hasAnyPartyHealEffectState) return;         // ← NEW: пропустить цикл если нечего делать
+    if (!DataManager._hasAnyPartyHealEffectState) return;
 
     var unit = target.isActor() ? $gameParty : $gameTroop;
     var members = unit.members();
@@ -387,7 +504,7 @@ Imported.HealStateTriggers = true;
     _Game_Action_apply.call(this, target);
     if (DataManager._hasAnyActionEffect) this.processAllyActionEffect(target);
 
-    if (!this._allyTriggerDone && DataManager._hasAnyAllyTrigger) {   // ← NEW: once per action
+    if (!this._allyTriggerDone && DataManager._hasAnyAllyTrigger) {
       this._allyTriggerDone = true;
       this.processAllyTriggerEffects(target);
     }
@@ -441,7 +558,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // Pre-Action (all targets, once per action)
+  // Pre-Action (once per action)
   //=============================================================================
   Game_Action.prototype.processAllyPreActionAll = function() {
     var user = this.subject();
@@ -543,7 +660,7 @@ Imported.HealStateTriggers = true;
   };
 
   //=============================================================================
-  // <On Use Skill with Tag: [scope,] TagName> — side-effect blocks
+  // <On Use Skill with Tag: [scope,] TagName>
   //=============================================================================
   Game_Action.prototype.processAllyTagUseEffects = function(target) {
     if (this._tagUseDone) return;

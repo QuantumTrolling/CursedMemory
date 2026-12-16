@@ -128,7 +128,9 @@ var $plugins =
 {"name":"A_settings_fix","status":true,"description":"v1.0.9 Pixel sliders with perfectly spaced layout and cold silver-blue style.","parameters":{"animSpeed":"0.2","closeBtnImage":"close","closeBtnX":"0","closeBtnY":"0","closeBtnMarginRight":"5","closeBtnMarginTop":"5","closeBtnScale":"1","closeBtnHover":"1"}},
 {"name":"EDamageIcons","status":true,"description":"v1.0 Отображает иконки элементов (стихий) рядом с цифрами урона.","parameters":{"Icon Mapping":"{\"1\": 205, \"2\": 207, \"3\": 186, \"4\": 188, \"5\": 191, \"6\": 190, \"7\": 187, \"8\": 189, \"9\": 206}","Icon Position":"right","Icon Offset X":"-10","Icon Offset Y":"40","Icon Scale":"1.00","Max Icons":"9"}},
 {"name":"ShieldSE","status":true,"description":"Play SE when enemy's Break Shield decreases in battle.","parameters":{"seName":"M_shield_damage","volume":"70","pitch":"100","pan":"0"}},
-{"name":"A_states_heal","status":true,"description":"","parameters":{}},
+{"name":"-------------------------------------","status":false,"description":"","parameters":{}},
+{"name":"A_states_heal","status":true,"description":"Extends state triggers with reaction groups.\r\nRequires YEP_BuffsStatesCore.","parameters":{"---Reaction Groups---":"","Reaction Groups":"[\"with Wind: Fire Swirl, Water Swirl, Frost Swirl, Lightning Swirl\",\"with Water: Vaporize, Frozen, Charged, Water Swirl\",\"with Earth: Combustion, Aggravate\",\"with Ice: Melt, Frozen, Conduct, Cold Swirl\",\"with Fire: Vaporize, Melt, Overload, Fire Swirl, Combustion\",\"with Lightning: Overload, Charged, Conduct, Lightning Swirl, Aggravate \",\"with Any: Fire Swirl, Water Swirl, Frost Swirl, Lightning Swirl, Vaporize, Frozen, Charged, Combustion, Aggravate, Melt, Conduct, Overload, \"]"}},
+{"name":"-------------------------------------","status":false,"description":"","parameters":{}},
 {"name":"A_profiler","status":true,"description":"MV Performance Profiler (FPS + update time tracker)","parameters":{}},
 {"name":"A_menu_skill_fix","status":true,"description":"","parameters":{}},
 {"name":"A_reatreat_fix","status":true,"description":"","parameters":{}},
@@ -153,5 +155,5 @@ var $plugins =
 {"name":"A_fix_battlestatus_refresh","status":true,"description":"Coalesces Window_BattleStatus.refresh calls (max 1 redraw per frame).","parameters":{}},
 {"name":"A_refresh_callers","status":true,"description":"Diagnostic: counts who calls Game_Actor.refresh / Window_SkillList.refresh in battle.","parameters":{}},
 {"name":"A_fix_skilllist_refresh","status":true,"description":"Removes redundant actor refreshes while building the battle skill list.","parameters":{}},
-{"name":"TargetRestrictions","status":true,"description":"v1.03 Target restriction notetags for skills/items + state notetag.","parameters":{}}
+{"name":"TargetRestrictions","status":true,"description":"v1.07 Target restriction notetags for skills/items + state notetag.","parameters":{}}
 ];
