@@ -2,7 +2,7 @@
 // TargetRestrictions.js
 //=============================================================================
 /*:
- * @plugindesc v1.07 Target restriction notetags for skills/items + state notetag.
+ * @plugindesc v1.08 Target restriction notetags for skills/items + state notetags.
  * @author Custom
  *
  * @help
@@ -15,9 +15,11 @@
  *   <Only Actor: N>               - Can ONLY target allied actor with ID N
  *   <Only Ally Actor: N>          - Same as above
  *
- * STATE NOTETAG:
+ * STATE NOTETAGS:
  *   <No Enemy Target>             - Battler with this state cannot be
  *                                   targeted by enemy skills.
+ *   <No Actor Target>             - Battler with this state cannot be
+ *                                   targeted by actor skills.
  */
 
 var Imported = Imported || {};
@@ -66,22 +68,39 @@ TR.parseActions = function(group) {
 
 TR.parseStates = function(group) {
     TR._anyStateNoEnemy = false;
+    TR._anyStateNoActor = false;
     for (var i = 1; i < group.length; i++) {
         var obj = group[i];
         if (!obj) continue;
-        var flag = false;
+        var noEnemy = false;
+        var noActor = false;
         if (obj.note.indexOf('<') >= 0) {
             var lines = obj.note.split(/[\r\n]+/);
             for (var j = 0; j < lines.length; j++) {
                 if (lines[j].match(/<No Enemy Target>/i)) {
-                    flag = true;
+                    noEnemy = true;
                     TR._anyStateNoEnemy = true;
-                    break;
+                }
+                if (lines[j].match(/<No Actor Target>/i)) {
+                    noActor = true;
+                    TR._anyStateNoActor = true;
                 }
             }
         }
-        obj._trNoEnemy = flag;
+        obj._trNoEnemy = noEnemy;
+        obj._trNoActor = noActor;
     }
+};
+
+TR._hasStateFlag = function(battler, flag) {
+    var states = battler._states;
+    if (states && states.length > 0) {
+        for (var i = 0; i < states.length; i++) {
+            var state = $dataStates[states[i]];
+            if (state && state[flag]) return true;
+        }
+    }
+    return false;
 };
 
 TR.installHook = function() {
@@ -99,8 +118,10 @@ TR.installHook = function() {
 
         var mask = item._trMask;
         var onlyActor = item._trOnlyActor;
-        var needState = TR._anyStateNoEnemy && (item === $dataSkills[item.id]);
-        if (!mask && !onlyActor && !needState) return true;
+        var isSkill = (item === $dataSkills[item.id]);
+        var needState = TR._anyStateNoEnemy && isSkill;
+        var needStateNoActor = TR._anyStateNoActor && isSkill;
+        if (!mask && !onlyActor && !needState && !needStateNoActor) return true;
 
         var subject = action.subject();
         if (!subject) return true;
@@ -124,12 +145,11 @@ TR.installHook = function() {
         }
 
         if (needState && isEnemy) {
-            var states = this._states;
-            if (states && states.length > 0) {
-                for (var i = 0; i < states.length; i++) {
-                    if (states[i]._trNoEnemy) return false;
-                }
-            }
+            if (TR._hasStateFlag(this, '_trNoEnemy')) return false;
+        }
+
+        if (needStateNoActor && subject.isActor()) {
+            if (TR._hasStateFlag(this, '_trNoActor')) return false;
         }
 
         return true;
