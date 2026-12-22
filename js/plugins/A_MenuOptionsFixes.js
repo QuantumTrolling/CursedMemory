@@ -120,12 +120,7 @@ Imported.EquipFullHeal = true;
 
     Window_Options.prototype.commandName = function(index) {
         var symbol = this.commandSymbol(index);
-        switch (symbol) {
-            case 'bgmVolume': return 'Music';
-            case 'bgsVolume': return 'Ambient';
-            case 'seVolume': return 'Effects';
-            case 'meVolume': return null;
-        }
+        if (symbol === 'meVolume') return null;
         return Window_Command.prototype.commandName.call(this, index);
     };
 
