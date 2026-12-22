@@ -33,7 +33,32 @@
  *   Initial SP         — старт SP в начале боя
  *   Max SP             — максимум SP
  *   Required Actor IDs — список ID через запятую (пусто = для всех)
+ * 
+ * @param Shield SE Name
+ * @text [Shield SE] Файл звука при снятии щита
+ * @default M_shield_damage
  *
+ * @param Shield SE Volume
+ * @text [Shield SE] Громкость
+ * @type number
+ * @min 0
+ * @max 100
+ * @default 70
+ *
+ * @param Shield SE Pitch
+ * @text [Shield SE] Высота тона
+ * @type number
+ * @min 50
+ * @max 150
+ * @default 100
+ *
+ * @param Shield SE Pan
+ * @text [Shield SE] Панорама
+ * @type number
+ * @min -100
+ * @max 100
+ * @default 0
+ * 
  * Отображение SP (плашка, стоимость под иконкой) — в A_BattleHUDSystem.js.
  *
  * @param Initial SP
@@ -65,6 +90,11 @@
     var REQUIRED_ACTOR_IDS = REQ_IDS_STR.split(',').map(function(id) {
         return parseInt(id.trim(), 10);
     }).filter(function(id) { return !isNaN(id) && id > 0; });
+
+    var SHIELD_SE_NAME    = String(params['Shield SE Name'] || 'M_shield_damage');
+    var SHIELD_SE_VOLUME  = Number(params['Shield SE Volume'] || 60);
+    var SHIELD_SE_PITCH   = Number(params['Shield SE Pitch'] || 100);
+    var SHIELD_SE_PAN     = Number(params['Shield SE Pan'] || 0);
 
     //=========================================================================
     // 1. Game_Action.needsSelection (self-skill, scope 11)
@@ -205,8 +235,14 @@
     var _DataManager_isDatabaseLoaded = DataManager.isDatabaseLoaded;
     DataManager.isDatabaseLoaded = function() {
         if (!_DataManager_isDatabaseLoaded.call(this)) return false;
-        processSPNotetags();
-        processMPCostFlatNotetags($dataStates);
+        if (!DataManager._agmParsed) {
+            DataManager._agmParsed = true;
+            processSPNotetags();
+            processMPCostFlatNotetags($dataStates);
+            processTargetRestrictionActions($dataSkills);
+            processTargetRestrictionActions($dataItems);
+            processTargetRestrictionStates($dataStates);
+        }
         return true;
     };
 
@@ -397,5 +433,216 @@
         }
         return cost;
     };
+
+    //=========================================================================
+    // TargetRestrictions
+    //=========================================================================
+    DataManager._trAnyStateNoEnemy = false;
+    DataManager._trAnyStateNoActor = false;
+
+    function processTargetRestrictionActions(group) {
+        if (!group) return;
+        for (var i = 1; i < group.length; i++) {
+            var obj = group[i];
+            if (!obj) continue;
+            var mask = 0;
+            var onlyActor = 0;
+            if (obj.note && obj.note.indexOf('<') >= 0) {
+                var lines = obj.note.split(/[\r\n]+/);
+                for (var j = 0; j < lines.length; j++) {
+                    var line = lines[j];
+                    if (line.indexOf('<') < 0) continue;
+                    if (line.match(/<No Self Target>/i))                mask |= 1;
+                    else if (line.match(/<No Ally Target>/i))           mask |= 2;
+                    else if (line.match(/<No Self and Ally Target>/i))  mask |= 4;
+                    else if (line.match(/<No Self and Enemy Target>/i)) mask |= 8;
+                    else if (line.match(/<No Enemy Target>/i))          mask |= 16;
+                    else if (line.match(/<Only (?:Ally )?Actor[:\s]+(\d+)>/i)) {
+                        onlyActor = parseInt(RegExp.$1, 10) || 0;
+                    }
+                }
+            }
+            obj._trMask = mask;
+            obj._trOnlyActor = onlyActor;
+        }
+    }
+
+    function processTargetRestrictionStates(group) {
+        if (!group) return;
+        DataManager._trAnyStateNoEnemy = false;
+        DataManager._trAnyStateNoActor = false;
+        for (var i = 1; i < group.length; i++) {
+            var obj = group[i];
+            if (!obj) continue;
+            var noEnemy = false;
+            var noActor = false;
+            if (obj.note && obj.note.indexOf('<') >= 0) {
+                var lines = obj.note.split(/[\r\n]+/);
+                for (var j = 0; j < lines.length; j++) {
+                    if (lines[j].match(/<No Enemy Target>/i)) {
+                        noEnemy = true;
+                        DataManager._trAnyStateNoEnemy = true;
+                    }
+                    if (lines[j].match(/<No Actor Target>/i)) {
+                        noActor = true;
+                        DataManager._trAnyStateNoActor = true;
+                    }
+                }
+            }
+            obj._trNoEnemy = noEnemy;
+            obj._trNoActor = noActor;
+        }
+    }
+
+    function _trHasStateFlag(battler, flag) {
+        var states = battler._states;
+        if (states && states.length > 0) {
+            for (var i = 0; i < states.length; i++) {
+                var state = $dataStates[states[i]];
+                if (state && state[flag]) return true;
+            }
+        }
+        return false;
+    }
+
+    var _Game_Battler_isSelectable = Game_Battler.prototype.isSelectable;
+    if (typeof _Game_Battler_isSelectable === 'function') {
+        Game_Battler.prototype.isSelectable = function(action) {
+            if (!_Game_Battler_isSelectable.call(this, action)) return false;
+            if (!action) return true;
+            var item = action.item();
+            if (!item) return true;
+            var mask = item._trMask;
+            var onlyActor = item._trOnlyActor;
+            var isSkill = (item === $dataSkills[item.id]);
+            var needState = DataManager._trAnyStateNoEnemy && isSkill;
+            var needStateNoActor = DataManager._trAnyStateNoActor && isSkill;
+            if (!mask && !onlyActor && !needState && !needStateNoActor) return true;
+            var subject = action.subject();
+            if (!subject) return true;
+            var isSelf = (this === subject);
+            if (onlyActor) {
+                if (!this.isActor() || this.actorId() !== onlyActor) return false;
+                if (!subject.isActor()) return false;
+            }
+            var isAlly = !isSelf && (this.isActor() === subject.isActor());
+            var isEnemy = !isSelf && !isAlly;
+            if (mask) {
+                if ((mask & 1)  && isSelf)              return false;
+                if ((mask & 2)  && isAlly)              return false;
+                if ((mask & 4)  && (isSelf || isAlly))  return false;
+                if ((mask & 8)  && (isSelf || isEnemy)) return false;
+                if ((mask & 16) && isEnemy)             return false;
+            }
+            if (needState && isEnemy) {
+                if (_trHasStateFlag(this, '_trNoEnemy')) return false;
+            }
+            if (needStateNoActor && subject.isActor()) {
+                if (_trHasStateFlag(this, '_trNoActor')) return false;
+            }
+            return true;
+        };
+    }
+
+    //=========================================================================
+    // OctoBattle ShieldSE
+    //=========================================================================
+    var _Game_Battler_setBreakShield = Game_Battler.prototype.setBreakShield;
+    if (typeof _Game_Battler_setBreakShield === 'function') {
+        Game_Battler.prototype.setBreakShield = function(value, skipSE) {
+            var oldShield = this._currentBreakShield;
+            _Game_Battler_setBreakShield.call(this, value);
+            if (this.isEnemy() && this._currentBreakShield < oldShield && !skipSE) {
+                AudioManager.playSe({
+                    name: SHIELD_SE_NAME,
+                    volume: SHIELD_SE_VOLUME,
+                    pitch: SHIELD_SE_PITCH,
+                    pan: SHIELD_SE_PAN
+                });
+            }
+        };
+    }
+
+    //=========================================================================
+    // YEP_X_BattleSysCTB ChargeFix
+    //=========================================================================
+    if (typeof Yanfly !== 'undefined' && Yanfly.CTB) {
+
+        Game_Battler.prototype.ctbTicksToReady = function() {
+            if (this._ctbTicksToReady !== undefined) return this._ctbTicksToReady;
+            var goal = BattleManager.ctbTarget() - this.ctbSpeed();
+            if (this.isCTBCharging()) {
+                goal = this.ctbChargeDestination() - this.ctbCharge();
+            }
+            var item = this.ctbTicksToReadyActionCheck();
+            if (item && item.speed < 0) goal -= item.speed;
+            this._ctbTicksToReady = goal / Math.max(1, this.ctbSpeedTick());
+            return this._ctbTicksToReady;
+        };
+
+        BattleManager.isBattlerCTBCharged = function(battler) {
+            if (!battler.isCTBCharging()) return false;
+            if (battler.isConfused()) {
+                battler.makeActions();
+                if (battler.isActor()) battler.makeConfusionActions();
+            }
+            if (battler.ctbTicksToReady() > 0) return false;
+            if (battler.ctbTurnOrder() > 0) return false;
+            return battler.currentAction() && battler.currentAction().item();
+        };
+
+        BattleManager.isBattlerCTBReady = function(battler) {
+            if (battler.isCTBCharging()) return false;
+            if (battler.ctbTicksToReady() > 0) return false;
+            if (battler.ctbTurnOrder() > 0) return false;
+            if (battler.currentAction() && battler.currentAction().item()) {
+                this._subject = battler;
+                battler.makeActions();
+                battler.setupCTBCharge();
+                return true;
+            }
+            return true;
+        };
+
+        var _CTB_origGetCharged = BattleManager.getChargedCTBBattler;
+        BattleManager.getChargedCTBBattler = function() {
+            this.ctbTicksToReadyClear();
+            return _CTB_origGetCharged.call(this);
+        };
+
+        var _CTB_origGetReady = BattleManager.getReadyCTBBattler;
+        BattleManager.getReadyCTBBattler = function() {
+            this.ctbTicksToReadyClear();
+            return _CTB_origGetReady.call(this);
+        };
+
+        var _CTB_origApplyItemCTB = Game_Action.prototype.applyItemCTBEffect;
+        if (typeof _CTB_origApplyItemCTB === 'function') {
+            Game_Action.prototype.applyItemCTBEffect = function(target) {
+                _CTB_origApplyItemCTB.call(this, target);
+                BattleManager.ctbTicksToReadyClear();
+            };
+        }
+
+        Game_Battler.prototype.ctbAlterTurnOrder = function(value) {
+            if (!value) return;
+            var sign = (value > 0) ? 1 : -1;
+            BattleManager.ctbTicksToReadyClear();
+            var order = BattleManager.ctbTurnOrder();
+            var index = order.indexOf(this);
+            if (index < 0) return;
+            index = (index + value).clamp(0, order.length - 1);
+            var battler = order[index] || this;
+            var change = battler.ctbTicksToReady() - this.ctbTicksToReady();
+            change += sign * Math.abs(this.minorCTBOffset());
+            var delta = this.ctbSpeedTick() * change;
+            if (this.isCTBCharging()) {
+                this._ctbCharge -= delta;
+            } else {
+                this._ctbSpeed -= delta;
+            }
+            BattleManager.ctbTicksToReadyClear();
+        };
+    }
 
 })();
