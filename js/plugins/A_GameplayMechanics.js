@@ -2,30 +2,73 @@
 // A_GameplayMechanics.js
 // ----------------------------------------------------------------------------
 // Игровая логика боя:
-//   - self-скиллы (scope 11) не требуют выбора цели (для MOG HUD target list)
-//   - авто-пропуск окна команд → сразу окно навыков
+//   - self-скиллы (scope 11) не требуют выбора цели (MOG HUD target list)
+//   - Any Ally: таргет мёртвых союзников по <Any Ally>
+//   - Авто-пропуск Party Command (Fight/Escape) и Actor Command (Attack/Guard/Item)
+//   - Команды актёра: только Skill + Escape
+//   - Отключение retreat-анимации спрайта
+//   - CTB: запрет возврата в Party Command (при cancel)
+//   - Общий SP отряда: <sp cost: X>, списание, isEnabled, сброс в начале боя
 //
-// Заменяет: Battle_Hud_Fix_Select.js, dakota disable battle commands.js
-// Требует: YEP_BattleEngineCore, MOG_BattleHud (загружены раньше)
+// Заменяет:
+//   - Battle_Hud_Fix_Select.js
+//   - dakota disable battle commands.js
+//   - Replace Item With Escape + No Retreat Movement
+//   - Any Ally.js
+//   - A_SP_Mechanic.js (логика; отображение — в A_BattleHUDSystem)
+//
+// Требует (загружены раньше):
+//   - YEP_BattleEngineCore, YEP_SkillCore, YEP_X_BattleSysCTB (для CTB-fix)
+//   - (опционально) любой плагин, задающий skillHpCost/skillMpCost/skillTpCost
 //=============================================================================
 
 /*:
- * @plugindesc A_GameplayMechanics — правки логики боя (self-скиллы, авто-пропуск команд)
+ * @plugindesc A_GameplayMechanics — правки логики боя (SP, команды, таргеты)
  * @author custom
  * @help
- * Объединяет:
- *   - Battle_Hud_Fix_Select (needsSelection для scope 11)
- *   - dakota disable battle commands (авто-пропуск окна команд)
- * Дубль startActorCommandSelection устранён — вызывается один раз.
+ * Объединяет: Battle_Hud_Fix_Select, dakota disable battle commands,
+ * Replace Item With Escape, Any Ally, SP-логику из A_SP_Mechanic.
+ *
+ * Параметры SP-логики:
+ *   Initial SP         — старт SP в начале боя
+ *   Max SP             — максимум SP
+ *   Required Actor IDs — список ID через запятую (пусто = для всех)
+ *
+ * Отображение SP (плашка, стоимость под иконкой) — в A_BattleHUDSystem.js.
+ *
+ * @param Initial SP
+ * @text Начальное SP
+ * @type number
+ * @default 4
+ *
+ * @param Max SP
+ * @text Максимум SP
+ * @type number
+ * @default 4
+ *
+ * @param Required Actor IDs
+ * @text ID актёров (через запятую)
+ * @desc Список ID персонажей, для которых работает SP. Пусто = для всех.
+ * @default 8,12,13,16
  */
 
 (function() {
     'use strict';
 
-    //---------------------------------------------------------------------------
-    // Game_Action.needsSelection
-    // Self-only skills (scope 11) не требуют выбора цели.
-    //---------------------------------------------------------------------------
+    //=========================================================================
+    // ПАРАМЕТРЫ
+    //=========================================================================
+    var params = PluginManager.parameters('A_GameplayMechanics') || {};
+    var INIT_SP  = Number(params['Initial SP'] || 4);
+    var MAX_SP   = Number(params['Max SP'] || 4);
+    var REQ_IDS_STR = String(params['Required Actor IDs'] || '8,12,13,16');
+    var REQUIRED_ACTOR_IDS = REQ_IDS_STR.split(',').map(function(id) {
+        return parseInt(id.trim(), 10);
+    }).filter(function(id) { return !isNaN(id) && id > 0; });
+
+    //=========================================================================
+    // 1. Game_Action.needsSelection (self-skill, scope 11)
+    //=========================================================================
     var _Game_Action_needsSelection = Game_Action.prototype.needsSelection;
     Game_Action.prototype.needsSelection = function() {
         var item = this.item();
@@ -34,11 +77,90 @@
         return _Game_Action_needsSelection.call(this);
     };
 
-    //---------------------------------------------------------------------------
-    // Scene_Battle.startActorCommandSelection
-    // Авто-пропуск окна команд: сразу открываем окно навыков.
-    // В исходниках эта логика была продублирована в двух плагинах — теперь один раз.
-    //---------------------------------------------------------------------------
+    //=========================================================================
+    // 2. Any Ally — таргет мёртвых союзников
+    //=========================================================================
+    var _Game_Action_makeTargets = Game_Action.prototype.makeTargets;
+    Game_Action.prototype.makeTargets = function() {
+        var item = this.item();
+        if (item && item.meta['Any Ally']) {
+            var unit = this.friendsUnit();
+            var idx = this._targetIndex;
+            if (idx < 0) idx = 0;
+            var member = unit.members()[idx];
+            return member ? [member] : [];
+        }
+        return _Game_Action_makeTargets.call(this);
+    };
+
+    var _Window_BattleActor_isOk = Window_BattleActor.prototype.isOk;
+    Window_BattleActor.prototype.isOk = function() {
+        var action = BattleManager.inputtingAction();
+        if (action && action.item() && action.item().meta['Any Ally']) {
+            if (!action.needsSelection()) return false;
+            if (action.isForOpponent()) return false;
+            return true;
+        }
+        return _Window_BattleActor_isOk.call(this);
+    };
+
+    //=========================================================================
+    // 3. Пропуск Party Command (Fight/Escape)
+    //=========================================================================
+    Scene_Battle.prototype.startPartyCommandSelection = function() {
+        this.refreshStatus();
+        this.selectNextCommand();
+    };
+
+    //=========================================================================
+    // 4. Команды актёра: только Skill + Escape
+    //=========================================================================
+    Window_ActorCommand.prototype.makeCommandList = function() {
+        if (!this._actor) return;
+        this.addCommand($dataSystem.skillTypes[1] || TextManager.skill, 'skill', true, 1);
+        this.addCommand(TextManager.escape, 'escape', BattleManager.canEscape());
+    };
+
+    //=========================================================================
+    // 5. Обработчик 'escape'
+    //=========================================================================
+    var _createActorCommandWindow = Scene_Battle.prototype.createActorCommandWindow;
+    Scene_Battle.prototype.createActorCommandWindow = function() {
+        _createActorCommandWindow.call(this);
+        this._actorCommandWindow.setHandler('escape', this.commandEscape.bind(this));
+    };
+
+    //=========================================================================
+    // 6. Отключение retreat-анимации
+    //=========================================================================
+    Sprite_Actor.prototype.retreat = function() {};
+
+    //=========================================================================
+    // 7. CTB: запрет возврата в Party Command (при Cancel)
+    //=========================================================================
+    if (typeof Imported !== 'undefined' && Imported.YEP_BattleEngineCore) {
+        Scene_Battle.prototype.selectPreviousCommand = function() {
+            if (this.isStartActorCommand()) {
+                BattleManager.selectPreviousCommand();
+                if (!BattleManager.actor() && BattleManager.isInputting()) {
+                    var members = $gameParty.battleMembers();
+                    for (var i = 0; i < members.length; i++) {
+                        if (members[i].canInput()) {
+                            BattleManager._actorIndex = i;
+                            this.startActorCommandSelection();
+                            return;
+                        }
+                    }
+                }
+            } else {
+                Yanfly.BEC.Scene_Battle_selectPreviousCommand.call(this);
+            }
+        };
+    }
+
+    //=========================================================================
+    // 8. Авто-пропуск Actor Command → сразу Skill
+    //=========================================================================
     var _Scene_Battle_startActorCommandSelection = Scene_Battle.prototype.startActorCommandSelection;
     Scene_Battle.prototype.startActorCommandSelection = function() {
         _Scene_Battle_startActorCommandSelection.call(this);
@@ -47,6 +169,96 @@
             this._actorCommandWindow.deactivate();
         }
         this.commandSkill();
+    };
+
+    //=========================================================================
+    // 9. SP — хранение, проверки, нотеги
+    //=========================================================================
+    var _Game_Party_initMembers = Game_Party.prototype.initMembers;
+    Game_Party.prototype.initMembers = function() {
+        _Game_Party_initMembers.call(this);
+        this._sp = 0;
+    };
+
+    Game_Party.prototype.sp = function() { return this._sp; };
+    Game_Party.prototype.maxSp = function() { return MAX_SP; };
+    Game_Party.prototype.setSp = function(value) {
+        this._sp = value.clamp(0, MAX_SP);
+    };
+    Game_Party.prototype.gainSp = function(value) {
+        this.setSp(this._sp + value);
+    };
+
+    // Проверка: в текущей битве есть нужный актёр (или список пуст)
+    Game_Party.prototype.isSPAvailable = function() {
+        if (REQUIRED_ACTOR_IDS.length === 0) return true;
+        var members = this.battleMembers();
+        for (var i = 0; i < members.length; i++) {
+            if (REQUIRED_ACTOR_IDS.indexOf(members[i].actorId()) >= 0) return true;
+        }
+        return false;
+    };
+
+    //=========================================================================
+    // 10. DataManager — парсинг <sp cost: X>
+    //=========================================================================
+    var _DataManager_isDatabaseLoaded = DataManager.isDatabaseLoaded;
+    DataManager.isDatabaseLoaded = function() {
+        if (!_DataManager_isDatabaseLoaded.call(this)) return false;
+        processSPNotetags();
+        return true;
+    };
+
+    function processSPNotetags() {
+        if (!$dataSkills) return;
+        for (var i = 1; i < $dataSkills.length; i++) {
+            var skill = $dataSkills[i];
+            if (!skill) continue;
+            skill.spCost = 0;
+            var lines = skill.note.split(/[\r\n]+/);
+            for (var j = 0; j < lines.length; j++) {
+                if (lines[j].match(/<sp\s*cost:\s*(\d+)>/i)) {
+                    skill.spCost = parseInt(RegExp.$1, 10);
+                }
+            }
+        }
+    }
+
+    //=========================================================================
+    // 11. Game_Actor.paySkillCost — списание SP
+    //=========================================================================
+    var _Game_Actor_paySkillCost = Game_Actor.prototype.paySkillCost;
+    Game_Actor.prototype.paySkillCost = function(skill) {
+        _Game_Actor_paySkillCost.call(this, skill);
+        if (skill.spCost > 0 && $gameParty.isSPAvailable()) {
+            $gameParty.gainSp(-skill.spCost);
+        }
+    };
+
+    //=========================================================================
+    // 12. Window_BattleSkill.isEnabled — недоступность при нехватке SP
+    //=========================================================================
+    var _Window_BattleSkill_isEnabled = Window_BattleSkill.prototype.isEnabled;
+    Window_BattleSkill.prototype.isEnabled = function(item) {
+        if (!_Window_BattleSkill_isEnabled.call(this, item)) return false;
+        if (item && item.spCost > 0) {
+            if (!$gameParty.isSPAvailable() || $gameParty.sp() < item.spCost) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    //=========================================================================
+    // 13. BattleManager.startBattle — сброс SP (учитывая ConsecutiveBattles)
+    //=========================================================================
+    var _BattleManager_startBattle = BattleManager.startBattle;
+    BattleManager.startBattle = function() {
+        _BattleManager_startBattle.call(this);
+        // Не сбрасываем при переходе на следующую волну последовательных битв
+        if (!$gameSystem._consBat || $gameSystem._consBat.index === 0) {
+            $gameParty.setSp(INIT_SP);
+        }
     };
 
 })();

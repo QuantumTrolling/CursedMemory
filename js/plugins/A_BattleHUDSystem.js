@@ -239,6 +239,41 @@
  * @type number
  * @default -230
  * @desc Смещение по Y для актора 19
+ * 
+ * @param SP Layout X Offset
+ * @text [SP] Смещение плашки SP по X
+ * @type number
+ * @default 0
+ *
+ * @param SP Layout Y Offset
+ * @text [SP] Смещение плашки SP по Y
+ * @type number
+ * @default -60
+ *
+ * @param SP Text X Offset
+ * @text [SP] Смещение текста SP по X
+ * @type number
+ * @default 0
+ *
+ * @param SP Text Y Offset
+ * @text [SP] Смещение текста SP по Y
+ * @type number
+ * @default 0
+ *
+ * @param SP Font Size
+ * @text [SP] Размер шрифта SP
+ * @type number
+ * @default 28
+ *
+ * @param Cost X Offset
+ * @text [Skill] Сдвиг стоимостей (AP/EP/SP) по X
+ * @type number
+ * @default 0
+ *
+ * @param SP Cost X Offset
+ * @text [SP] Доп. сдвиг текста SP по X
+ * @type number
+ * @default 2
  */
 
 /*~struct~ActorOffset:
@@ -267,6 +302,14 @@
     // =========================================================================
     var PLUGIN_NAME = 'A_BattleHUDSystem';
     var params = PluginManager.parameters(PLUGIN_NAME) || {};
+
+    var SP_LAYOUT_X   = Number(params['SP Layout X Offset'] || 0);
+    var SP_LAYOUT_Y   = Number(params['SP Layout Y Offset'] || -60);
+    var SP_TEXT_X     = Number(params['SP Text X Offset'] || 0);
+    var SP_TEXT_Y     = Number(params['SP Text Y Offset'] || 0);
+    var SP_FONT_SIZE  = Number(params['SP Font Size'] || 28);
+    var COST_X_OFFSET = Number(params['Cost X Offset'] || 0);
+    var SP_COST_X_OFFSET = Number(params['SP Cost X Offset'] || 2);
 
     var CAMERA_SPEED_DEFAULT  = Number(params['Camera Speed']  || 8);
     var CAMERA_SMOOTH_PREF    = Number(params['Camera Smooth'] || 0.30);
@@ -352,22 +395,39 @@
     Window_BattleSkill.prototype.drawSkillCost = function(skill, x, y, width) {
         var actor = this._actor;
         if (!actor) return;
+
+        var baseX = x + COST_X_OFFSET;
         var hpCost = actor.skillHpCost(skill);
         var mpCost = actor.skillMpCost(skill);
         var tpCost = actor.skillTpCost(skill);
+
         var costs = [];
         if (hpCost > 0) costs.push({ value: hpCost, label: 'HP', color: '#ff4444' });
         if (mpCost > 0) costs.push({ value: mpCost, label: 'AP', color: this.mpCostColor() });
         if (tpCost > 0) costs.push({ value: tpCost, label: 'EP', color: '#ffa500' });
-        if (costs.length === 0) return;
+
         var iconSize = width;
         var textY = y + iconSize + 8;
         var textHeight = 24;
-        var parts = costs.map(function(c) { return c.value + ' ' + c.label; });
-        var costText = parts.join('  ');
-        this.changeTextColor(costs[0].color);
-        this.contents.drawText(costText, x - 8, textY, iconSize + 16, textHeight, 'center');
-        this.resetTextColor();
+        var hasMainCost = costs.length > 0;
+
+        if (hasMainCost) {
+            var parts = costs.map(function(c) { return c.value + ' ' + c.label; });
+            var costText = parts.join('  ');
+            this.changeTextColor(costs[0].color);
+            this.contents.drawText(costText, baseX - 8, textY, iconSize + 16, textHeight, 'center');
+            this.resetTextColor();
+        }
+
+        // SP cost (показываем только если система SP активна)
+        var spCost = skill ? skill.spCost : 0;
+        if (spCost > 0 && $gameParty.isSPAvailable()) {
+            var spTextY = textY + (hasMainCost ? 24 : 0);
+            var spText = spCost + ' SP';
+            this.changeTextColor(this.textColor(30));
+            this.contents.drawText(spText, baseX + SP_COST_X_OFFSET, spTextY, iconSize, textHeight, 'center');
+            this.resetTextColor();
+        }
     };
 
     // ---- Window_BattleItem ----
@@ -464,6 +524,47 @@
             this.drawLargeBreakShieldIcon(subject, x, 0, shieldIconSize);
         };
 
+            //=========================================================================
+            // EnemyHUD_VisibleOnActorTurn_CTB — скрытие окна слабостей во время хода врага
+            //=========================================================================
+            if (typeof Window_WeaknessDisplay !== 'undefined') {
+                Window_WeaknessDisplay.prototype.updateOpacity = function() {
+                    if (this.shouldHideNow()) {
+                        this.contentsOpacity = Math.max(0, this.contentsOpacity - 16);
+                    } else {
+                        this.contentsOpacity = Math.min(255, this.contentsOpacity + 16);
+                    }
+                    if (this._stateIconSprite) {
+                        this._stateIconSprite.opacity = this.contentsOpacity;
+                    }
+                };
+
+                Window_WeaknessDisplay.prototype.shouldHideNow = function() {
+                    if (!$gameParty || !$gameParty.inBattle()) return false;
+                    if (this._subject.isHidden() || this._subject.isDead()) return true;
+                    if ($gameTemp._ctbEnemyActing) return true;
+                    return false;
+                };
+            }
+
+            if (BattleManager.startCTBAction) {
+                var _BM_startCTBAction = BattleManager.startCTBAction;
+                BattleManager.startCTBAction = function(battler) {
+                    $gameTemp._ctbEnemyActing = !!(battler && battler.isEnemy());
+                    _BM_startCTBAction.call(this, battler);
+                };
+                var _BM_endCTBAction = BattleManager.endCTBAction;
+                BattleManager.endCTBAction = function() {
+                    $gameTemp._ctbEnemyActing = false;
+                    _BM_endCTBAction.call(this);
+                };
+            }
+            var _BM_endBattle = BattleManager.endBattle;
+            BattleManager.endBattle = function(result) {
+                $gameTemp._ctbEnemyActing = false;
+                _BM_endBattle.call(this, result);
+            };
+
         Window_WeaknessDisplay.prototype.drawLargeBreakShieldIcon = function(battler, x, y, size) {
             var icon, text;
             if (battler.isDead() && $dataStates[battler.deathStateId()].iconIndex > 0) {
@@ -510,6 +611,7 @@
     var _SB_createSpriteset = Scene_Battle.prototype.createSpriteset;
     Scene_Battle.prototype.createSpriteset = function() {
         _SB_createSpriteset.call(this);
+        // _turnIndicator
         this._turnIndicator = new Sprite();
         this._turnIndicator.bitmap = ImageManager.loadBitmap("img/battlehud/", "Turn");
         this._turnIndicator.anchor.x = 0.5;
@@ -517,13 +619,35 @@
         this._turnIndicator.visible = false;
         this._turnIndicator.opacity = 255;
         this._turnIndicator._floatTime = 0;
-        // Добавляем в _battleField, а не в Scene_Battle — тогда стрелка
-        // движется и масштабируется вместе с актёром (под камерой BattleZoom).
         if (this._spriteset && this._spriteset._battleField) {
             this._spriteset._battleField.addChild(this._turnIndicator);
         } else {
             this.addChild(this._turnIndicator);
         }
+        // SP layout
+        this._createSPLayout();
+    };
+
+    Scene_Battle.prototype._createSPLayout = function() {
+        this._spLayoutSprite = new Sprite(ImageManager.loadBHud('SP_Layout'));
+        this._spLayoutSprite.visible = false;
+        if (!this._layoutField) {
+            this._layoutField = new Sprite();
+            this.addChild(this._layoutField);
+        }
+        this._layoutField.addChild(this._spLayoutSprite);
+
+        this._spText = new Sprite(new Bitmap(100, 48));
+        this._spText.bitmap.fontSize = SP_FONT_SIZE;
+        this._spText.bitmap.outlineWidth = 4;
+        this._spText.bitmap.fontBold = true;
+        this._spText.visible = false;
+        this._spText.anchor.x = 0.5;
+        this._spText.anchor.y = 0.5;
+        this._spLayoutSprite.addChild(this._spText);
+
+        this._spAnimActive = false;
+        this._spAnimFrame  = 0;
     };
 
     // =========================================================================
@@ -779,11 +903,65 @@
     var _SB_scene_update_base = Scene_Battle.prototype.update;
     Scene_Battle.prototype.update = function() {
         _SB_scene_update_base.call(this);
-
         this._updateTurnIndicator();
         this._updateBattleCameraFocus();
         this._updateBattleBackLayers();
         this._updateBattlePopups();
+        this._updateSPLayout();
+    };
+
+    Scene_Battle.prototype._updateSPLayout = function() {
+        if (!this._spLayoutSprite) return;
+        var sw = this._skillWindow;
+        var visible = !!(sw && sw.visible && sw.isOpenAndActive() && $gameParty.isSPAvailable());
+        this._spLayoutSprite.visible = visible;
+        this._spText.visible = visible;
+        if (!visible) {
+            this._resetSPTextAnim();
+            return;
+        }
+        this._spLayoutSprite.x = sw.org[0] + SP_LAYOUT_X;
+        this._spLayoutSprite.y = sw.org[1] + SP_LAYOUT_Y;
+        this._spText.x = SP_TEXT_X + this._spText.bitmap.width / 2;
+        this._spText.y = SP_TEXT_Y + this._spText.bitmap.height / 2;
+        var sp = $gameParty.sp();
+        this._spText.bitmap.clear();
+        this._spText.bitmap.drawText(sp, 0, 0,
+            this._spText.bitmap.width, this._spText.bitmap.height, 'center');
+        this._updateSPTextAnim(sw);
+    };
+
+    Scene_Battle.prototype._updateSPTextAnim = function(skillWindow) {
+        if (!this._spText) return;
+        var item = skillWindow ? skillWindow.item() : null;
+        var shouldAnim = !!(skillWindow && skillWindow.visible && skillWindow.active
+                            && item && item.spCost > 0 && $gameParty.isSPAvailable());
+        if (!shouldAnim) { this._resetSPTextAnim(); return; }
+        if (!this._spAnimActive) { this._spAnimActive = true; this._spAnimFrame = 0; }
+        this._spAnimFrame++;
+        var s = (Math.sin(this._spAnimFrame * 0.12) + 1) / 2;
+        var r, g, b;
+        if (item.spCost <= $gameParty.sp()) {
+            r = Math.floor(64 + 191 * s); g = 255; b = Math.floor(64 + 191 * s);
+        } else {
+            r = 255; g = Math.floor(64 + 191 * s); b = Math.floor(64 + 191 * s);
+        }
+        this._spText.tint = (r << 16) | (g << 8) | b;
+        var p = (Math.sin(this._spAnimFrame * 0.10) + 1) / 2;
+        this._spText.opacity = Math.floor(255 * (0.70 + 0.30 * p));
+        var scale = 0.94 + 0.12 * p;
+        this._spText.scale.x = scale;
+        this._spText.scale.y = scale;
+    };
+
+    Scene_Battle.prototype._resetSPTextAnim = function() {
+        if (!this._spAnimActive || !this._spText) return;
+        this._spAnimActive = false;
+        this._spAnimFrame = 0;
+        this._spText.tint = 0xFFFFFF;
+        this._spText.opacity = 255;
+        this._spText.scale.x = 1;
+        this._spText.scale.y = 1;
     };
 
     // ---- 14.1. Turn arrow (A_turn_arrow_actors) ----

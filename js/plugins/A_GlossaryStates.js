@@ -1,202 +1,151 @@
 //=============================================================================
 // A_GlossaryStates.js
-// Клик по иконкам состояний (HUD актёров + враги Olivia_OctoBattle),
-// Shift-удержание на навыке.
-// Загружать ПОСЛЕ A_GlossaryCore.js, A_GlossaryBattle.js.
+// ----------------------------------------------------------------------------
+// Интеграция состояний MOG Battle HUD с глоссарием + отображение состояний:
+//   - Timing Mode: 2 иконки + цифры + бегущая строка (3+)
+//   - Line Mode: все иконки + цифры
+//   - Клик по иконке актёра (MOG Battle_Hud) → глоссарий
+//   - Клик по иконке врага (Olivia WeaknessDisplay, MOG BossHP, vanilla) → глоссарий
+//   - Shift-удержание на навыке → глоссарий
+//
+// Заменяет:
+//   - A_GlossaryStates.js (старая версия)
+//   - TimingModeTwoIcons.js
+//   - StateGlossaryClick.js
+//   - SkillGlossaryShift.js
+//   - A_fix_mog_battle_hud.js (если ещё был)
+//
+// Требует:
+//   - MOG_BattleHud (Battle_Hud)
+//   - Olivia_OctoBattle (Window_WeaknessDisplay)
+//   - A_GlossaryCore, A_GlossaryBattle (GlossaryOverlay)
+//   - A_GlossarySRD
+//   - (опционально) MOG_BossHP
 //=============================================================================
 
 /*:
- * @plugindesc A_GlossaryStates — клик по состояниям + Shift на навыке
+ * @plugindesc A_GlossaryStates — состояния MOG HUD + клики + глоссарий
  * @author custom
  * @help
- * Требует: A_GlossaryCore.js, A_GlossaryBattle.js (загружены раньше).
- * Параметры ClickOffsetX/Y, EnableForEnemies — в A_GlossaryCore.js.
+ * Объединяет TimingModeTwoIcons + StateGlossaryClick + SkillGlossaryShift.
+ *
+ * Параметры — в A_GlossaryCore:
+ *   fontSize, textOffsetX, textOffsetY  (размер/смещение цифр ходов)
+ *   ClickOffsetX, ClickOffsetY          (смещение области клика)
+ *   EnableForEnemies                    (клик по состояниям врага через MOG Battle_Hud)
+ *
+ * @param fontSize
+ * @type number
+ * @default 14
+ *
+ * @param textOffsetX
+ * @type number
+ * @default 0
+ *
+ * @param textOffsetY
+ * @type number
+ * @default 0
  */
 
 (function() {
     'use strict';
     if (typeof Battle_Hud === 'undefined') return;
 
-    var coreParam = PluginManager.parameters('A_GlossaryCore');
-    var CLICK_OFFSET_X = Number(coreParam['ClickOffsetX'] || 0);
-    var CLICK_OFFSET_Y = Number(coreParam['ClickOffsetY'] || 0);
-    var ENABLE_FOR_ENEMIES = (coreParam['EnableForEnemies'] === 'true');
+    // ─── Параметры ─────────────────────────────────────────────────────────
+    var coreParams = PluginManager.parameters('A_GlossaryCore') || {};
+    var myParams   = PluginManager.parameters('A_GlossaryStates') || {};
 
-    var ICON_SIZE = 32;
+    var FONT_SIZE     = Number(myParams['fontSize'] || coreParams['fontSize'] || 14);
+    var TEXT_OFFSET_X = Number(myParams['textOffsetX'] || 0);
+    var TEXT_OFFSET_Y = Number(myParams['textOffsetY'] || 0);
+    var CLICK_OFFSET_X = Number(coreParams['ClickOffsetX'] || 0);
+    var CLICK_OFFSET_Y = Number(coreParams['ClickOffsetY'] || 0);
+    var ENABLE_FOR_ENEMIES = (coreParams['EnableForEnemies'] === 'true');
 
-    //---------------------------------------------------------------------------
-    // Парсинг тегов состояния
-    //---------------------------------------------------------------------------
-    function parseNewGlossaryEntries(note) {
-        var matches = note.match(/<glossary:[^>]+>/gi) || [];
-        var entries = [];
-        for (var i = 0; i < matches.length; i++) {
-            var content = matches[i].slice(10, -1);
-            var parts = content.split('|').map(function(s) { return s.trim(); });
-            var actorId = parseInt(parts[0]);
-            var itemId = parseInt(parts[1]);
-            if (isNaN(actorId) || isNaN(itemId)) continue;
-            entries.push({
-                actorId: actorId,
-                itemId: itemId,
-                pageNum: (parts[2] && !isNaN(parseInt(parts[2]))) ? parseInt(parts[2]) : 1,
-                glossaryType: (parts[3] && !isNaN(parseInt(parts[3]))) ? parseInt(parts[3]) : 1,
-                category: (parts[4] && parts[4].length > 0) ? parts[4] : null
-            });
-        }
-        return entries;
+    var ICON_W = 32, ICON_H = 32, GAP = 4, TICK = 60;
+
+    //=========================================================================
+    // УТИЛИТЫ
+    //=========================================================================
+    function absolutePos(sprite) {
+        var x = 0, y = 0, s = sprite;
+        while (s) { x += s.x || 0; y += s.y || 0; s = s.parent; }
+        return { x: x, y: y };
     }
 
+    function isHitLocal(sprite, tx, ty) {
+        if (!sprite || !sprite.visible) return false;
+        var p = absolutePos(sprite);
+        var left = p.x + CLICK_OFFSET_X;
+        var top  = p.y + CLICK_OFFSET_Y;
+        return tx >= left && tx < left + ICON_W &&
+               ty >= top  && ty < top  + ICON_H;
+    }
+
+    function arrayDiff(a, b) {
+        if (a.length !== b.length) return true;
+        for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return true;
+        return false;
+    }
+
+    //=========================================================================
+    // Парсинг заметок состояния (глоссарий)
+    //=========================================================================
     function getStateGlossaryData(stateId, actorId) {
         var state = $dataStates[stateId];
         if (!state || !state.note) return null;
-        var entries = parseNewGlossaryEntries(state.note);
-        if (entries.length > 0) {
-            for (var i = 0; i < entries.length; i++) {
-                if (entries[i].actorId === actorId) return makeData(stateId, entries[i]);
-            }
-            for (var j = 0; j < entries.length; j++) {
-                if (entries[j].actorId === 0) return makeData(stateId, entries[j]);
-            }
+
+        // 1. Новый формат <glossary:actorId|itemId|page|type|category>
+        var matches = state.note.match(/<glossary:[^>]+>/gi) || [];
+        var entries = [];
+        for (var i = 0; i < matches.length; i++) {
+            var parts = matches[i].slice(10, -1).split('|').map(function(s) { return s.trim(); });
+            var aId = parseInt(parts[0], 10), iId = parseInt(parts[1], 10);
+            if (isNaN(aId) || isNaN(iId)) continue;
+            entries.push({
+                actorId: aId, itemId: iId,
+                pageNum:      parts[2] ? (parseInt(parts[2], 10) || 1) : 1,
+                glossaryType: parts[3] ? (parseInt(parts[3], 10) || 1) : 1,
+                category:     parts[4] || null
+            });
         }
+        if (entries.length > 0) {
+            if (actorId === undefined || actorId === null) {
+                actorId = (BattleManager.actor() || {})._actorId || 0;
+            }
+            var pick = null;
+            for (var i = 0; i < entries.length; i++) {
+                if (entries[i].actorId === actorId) { pick = entries[i]; break; }
+            }
+            if (!pick) {
+                for (var i = 0; i < entries.length; i++) {
+                    if (entries[i].actorId === 0) { pick = entries[i]; break; }
+                }
+            }
+            if (pick) return {
+                stateId: stateId, itemId: pick.itemId,
+                pageNum: pick.pageNum, glossaryType: pick.glossaryType,
+                category: pick.category
+            };
+        }
+
+        // 2. Старый формат <glossaryItem:...>
         var mItem = state.note.match(/<glossaryItem:\s*(\d+)>/i);
         if (!mItem) return null;
         var mDesc = state.note.match(/<glossaryDesc:\s*(\d+)>/i);
         var mType = state.note.match(/<glossaryType:\s*(\d+)>/i);
-        var mCat = state.note.match(/<glossaryCategory:\s*([^>\r\n]+)>/i);
+        var mCat  = state.note.match(/<glossaryCategory:\s*([^>\r\n]+)>/i);
         return {
-            stateId: stateId,
-            itemId: Number(mItem[1]),
+            stateId: stateId, itemId: Number(mItem[1]),
             pageNum: mDesc ? Number(mDesc[1]) : 1,
             glossaryType: mType ? Number(mType[1]) : 1,
             category: mCat ? mCat[1].trim() : null
         };
     }
 
-    function makeData(stateId, entry) {
-        return {
-            stateId: stateId,
-            itemId: entry.itemId,
-            pageNum: entry.pageNum,
-            glossaryType: entry.glossaryType,
-            category: entry.category
-        };
-    }
-
-    function getStateListWithIcons(battler) {
-        return battler.states().filter(function(s) { return s.iconIndex > 0; });
-    }
-
-    function absolutePos(sprite) {
-        if (!sprite) return { x: 0, y: 0, scaleX: 1, scaleY: 1 };
-        if (typeof PIXI !== 'undefined' && sprite.toGlobal) {
-            try {
-                var p0 = sprite.toGlobal(new PIXI.Point(0, 0));
-                var px = sprite.toGlobal(new PIXI.Point(1, 0));
-                var py = sprite.toGlobal(new PIXI.Point(0, 1));
-                var dx = px.x - p0.x, dy = px.y - p0.y;
-                var ex = py.x - p0.x, ey = py.y - p0.y;
-                var scaleX = Math.sqrt(dx * dx + dy * dy);
-                var scaleY = Math.sqrt(ex * ex + ey * ey);
-                var anchorX = (sprite.anchor && sprite.anchor.x) || 0;
-                var anchorY = (sprite.anchor && sprite.anchor.y) || 0;
-                var w = (sprite.width || 0) * scaleX;
-                var h = (sprite.height || 0) * scaleY;
-                return { x: p0.x - anchorX * w, y: p0.y - anchorY * h, scaleX: scaleX, scaleY: scaleY };
-            } catch (e) {}
-        }
-        var x = 0, y = 0, s = sprite;
-        while (s) { x += s.x || 0; y += s.y || 0; s = s.parent; }
-        return { x: x, y: y, scaleX: 1, scaleY: 1 };
-    }
-
-    function isHit(sprite, tx, ty) {
-        if (!sprite || !sprite.visible) return false;
-        var p = absolutePos(sprite);
-        var w = ICON_SIZE * p.scaleX;
-        var h = ICON_SIZE * p.scaleY;
-        var left = p.x + CLICK_OFFSET_X;
-        var top = p.y + CLICK_OFFSET_Y;
-        return tx >= left && tx < left + w && ty >= top && ty < top + h;
-    }
-
-    function findGlossaryItemIndex(listWindow, itemId) {
-        var data = listWindow._data || [];
-        for (var i = 0; i < data.length; i++) {
-            if (data[i] && data[i].id === itemId) return i;
-        }
-        return -1;
-    }
-
-    //---------------------------------------------------------------------------
-    // Battle_Hud методы
-    //---------------------------------------------------------------------------
-    Battle_Hud.prototype._sgcGlossaryActorId = function() {
-        if (!this._battler) return 0;
-        if (this._battler.isActor()) return this._battler._actorId;
-        return 0;
-    };
-
-    Battle_Hud.prototype.processStateIconClick = function() {
-        if (!this._battler) return;
-        var isActor = this._battler.isActor();
-        if (!isActor && !ENABLE_FOR_ENEMIES) return;
-        if (!TouchInput.isTriggered()) return;
-        if (!this.is_hud_visible()) return;
-        var scene = SceneManager._scene;
-        if (!(scene instanceof Scene_Battle)) return;
-        if (scene._glossaryActive) return;
-        if (scene._glossaryCancelBlock > 0) return;
-        if ($gameMessage.isBusy()) return;
-        var tx = TouchInput.x, ty = TouchInput.y;
-        var stateList = getStateListWithIcons(this._battler);
-        if (stateList.length === 0) return;
-        if (this._stateType === 1) this.handleLineModeClick(tx, ty, stateList, scene);
-        else this.handleTimingModeClick(tx, ty, stateList, scene);
-    };
-
-    Battle_Hud.prototype.handleTimingModeClick = function(tx, ty, stateList, scene) {
-        if (this._stateDataList && this._stateIcons &&
-            this._stateIcons.length >= 1 && this._state_icon && this._state_icon.visible) {
-            var n = this._stateDataList.length;
-            if (n === 0) return;
-            var shift = (this._states_data && this._states_data[0]) || 0;
-            var count = Math.min(2, n);
-            for (var i = 0; i < count; i++) {
-                var icon = this._stateIcons[i];
-                if (!icon || !icon.visible) continue;
-                if (!isHit(icon, tx, ty)) continue;
-                var entry = this._stateDataList[(shift + i) % n];
-                if (!entry) return;
-                var data = getStateGlossaryData(entry.stateId, this._sgcGlossaryActorId());
-                if (data) this.openGlossaryForState(scene, data);
-                return;
-            }
-            return;
-        }
-        if (!this._state_icon) return;
-        if (!isHit(this._state_icon, tx, ty)) return;
-        var idx = (this._states_data && this._states_data[1]) || 0;
-        if (idx < 0 || idx >= stateList.length) return;
-        var data = getStateGlossaryData(stateList[idx].id, this._sgcGlossaryActorId());
-        if (!data) return;
-        this.openGlossaryForState(scene, data);
-    };
-
-    Battle_Hud.prototype.handleLineModeClick = function(tx, ty, stateList, scene) {
-        if (!this._stateIcons || this._stateIcons.length === 0) return;
-        var buffCount = this._battler.buffIcons().length;
-        for (var i = 0; i < this._stateIcons.length; i++) {
-            if (!isHit(this._stateIcons[i], tx, ty)) continue;
-            if (i < buffCount) return;
-            var stateIdx = i - buffCount;
-            if (stateIdx >= stateList.length) return;
-            var data = getStateGlossaryData(stateList[stateIdx].id, this._sgcGlossaryActorId());
-            if (data) this.openGlossaryForState(scene, data);
-            return;
-        }
-    };
-
+    //=========================================================================
+    // ОБЩЕЕ: открытие глоссария для состояния
+    //=========================================================================
     Battle_Hud.prototype.openGlossaryForState = function(scene, data) {
         SoundManager.playOk();
         if (typeof window.GlossaryOverlay !== 'function') return;
@@ -220,12 +169,14 @@
         }
         var listWin = overlay._windows.list;
         if (!listWin || listWin.maxItems() === 0) return;
-        var itemIdx = findGlossaryItemIndex(listWin, data.itemId);
+        var itemIdx = this._findGlossaryItemIndex(listWin, data.itemId);
         if (itemIdx < 0) return;
         listWin.select(itemIdx);
+
         var gWin = overlay._windows.glossary;
         var item = listWin.item();
         if (!gWin || !item) return;
+
         var refreshOK = false;
         try { gWin.refreshPage(item, itemIdx); refreshOK = true; } catch (e) {}
         if (!refreshOK || !gWin._itemData) {
@@ -239,6 +190,7 @@
             } catch (e) {}
         }
         if (typeof listWin.refresh === 'function') listWin.refresh();
+
         if (data.pageNum > 1) {
             var maxPages = gWin._maxPages || 1;
             var pageIdx = Math.min(data.pageNum - 1, maxPages - 1);
@@ -258,6 +210,14 @@
         }
     };
 
+    Battle_Hud.prototype._findGlossaryItemIndex = function(listWindow, itemId) {
+        var data = listWindow._data || [];
+        for (var i = 0; i < data.length; i++) {
+            if (data[i] && data[i].id === itemId) return i;
+        }
+        return -1;
+    };
+
     Battle_Hud.prototype.findCategoryIndex = function(data) {
         var list = $gameParty.getAllGlossaryCategory();
         var name = data.category;
@@ -269,101 +229,549 @@
         return list.indexOf(name);
     };
 
-    //---------------------------------------------------------------------------
-    // Enemy patch (Olivia_OctoBattle / Window_WeaknessDisplay)
-    //---------------------------------------------------------------------------
-    function processEnemyClick() {
+    Battle_Hud.prototype._sgcGlossaryActorId = function() {
+        if (!this._battler) return 0;
+        if (this._battler.isActor()) return this._battler._actorId;
+        return 0;
+    };
+
+    //=========================================================================
+    // СОСТОЯНИЯ MOG: Timing Mode (2 иконки + ticker)
+    //=========================================================================
+    Battle_Hud.prototype.getStateDataList = function() {
+        if (!this._battler) return [];
+        var result = [];
+        var states = this._battler.states();
+        for (var i = 0; i < states.length; i++) {
+            var s = states[i];
+            if (s.iconIndex > 0) {
+                var raw = this._battler._stateTurns[s.id];
+                result.push({
+                    stateId: s.id,
+                    iconIndex: s.iconIndex,
+                    turns: (raw !== undefined && raw >= 0) ? raw : null
+                });
+            }
+        }
+        return result;
+    };
+
+    Battle_Hud.prototype.create_states = function() {
+        if (String(Moghunter.bhud_states_visible) !== 'true') return;
+        if (this._state_icon) this.removeChild(this._state_icon);
+        if (!this._battler) return;
+
+        this._state_icon = new Sprite();
+        this._state_icon.x = this._pos_x + Moghunter.bhud_states_pos_x;
+        this._state_icon.y = this._pos_y + Moghunter.bhud_states_pos_y;
+        this._state_icon.visible = false;
+        this.addChild(this._state_icon);
+
+        this._stateIcons = [];
+        this._stateTurnTexts = [];
+        for (var i = 0; i < 2; i++) {
+            var spr = new Sprite(this._state_img);
+            spr.x = i * (ICON_W + GAP);
+            spr.y = 0;
+            spr.visible = false;
+            this._state_icon.addChild(spr);
+            this._stateIcons.push(spr);
+
+            var txt = new Sprite(new Bitmap(ICON_W, ICON_H));
+            txt.bitmap.fontSize = FONT_SIZE;
+            txt.bitmap.textColor = '#ffffff';
+            txt.bitmap.outlineColor = 'rgba(0,0,0,0.8)';
+            txt.bitmap.outlineWidth = 3;
+            txt.x = TEXT_OFFSET_X;
+            txt.y = TEXT_OFFSET_Y;
+            txt.visible = false;
+            spr.addChild(txt);
+            this._stateTurnTexts.push(txt);
+        }
+
+        this._states_data = [0, 0, 0];
+        this._stateDataList = [];
+        this.refresh_states();
+    };
+
+    Battle_Hud.prototype.refresh_states = function() {
+        var prev = this._stateDataList ? this._stateDataList.slice() : [];
+        this._stateDataList = this.getStateDataList();
+
+        var changed = (prev.length !== this._stateDataList.length);
+        if (!changed) {
+            for (var i = 0; i < prev.length; i++) {
+                if (prev[i].stateId !== this._stateDataList[i].stateId) { changed = true; break; }
+            }
+        }
+        if (changed) this._states_data[0] = 0;
+
+        if (this._stateDataList.length === 0) {
+            this._state_icon.visible = false;
+            if (this._stateTurnTexts) {
+                for (var i = 0; i < this._stateTurnTexts.length; i++) {
+                    this._stateTurnTexts[i].visible = false;
+                }
+            }
+            this._lastStateTurns = {};
+            this._battler.need_refresh_bhud_states = false;
+            return;
+        }
+
+        this._state_icon.visible = true;
+        this._updateStateIconAndTurns();
+
+        this._lastStateTurns = {};
+        var states = this._battler.states();
+        for (var i = 0; i < states.length; i++) {
+            this._lastStateTurns[states[i].id] = this._battler._stateTurns[states[i].id];
+        }
+        this._battler.need_refresh_bhud_states = false;
+    };
+
+    Battle_Hud.prototype._updateStateIconAndTurns = function() {
+        if (!this._stateDataList) return;
+        var n = this._stateDataList.length;
+        if (n === 0) return;
+        var shift = (this._states_data[0] || 0) % n;
+        var count = Math.min(2, n);
+
+        var slotX = [
+            count === 1 ? (ICON_W + GAP) / 2 : 0,
+            ICON_W + GAP
+        ];
+
+        for (var i = 0; i < this._stateIcons.length; i++) {
+            var icon = this._stateIcons[i];
+            var txt  = this._stateTurnTexts[i];
+            icon.x = slotX[i];
+
+            if (i >= count) { icon.visible = false; if (txt) txt.visible = false; continue; }
+
+            var data = this._stateDataList[(shift + i) % n];
+            if (!data) { icon.visible = false; if (txt) txt.visible = false; continue; }
+
+            icon.visible = true;
+            var iconId = data.iconIndex;
+            icon.setFrame(iconId % 16 * 32, Math.floor(iconId / 16) * 32, 32, 32);
+
+            if (!txt) continue;
+            txt.bitmap.clear();
+
+            var turns = data.turns;
+            var state = $dataStates[data.stateId];
+            if (!state || state.autoRemovalTiming === 0) turns = null;
+
+            if (turns !== null && turns > 0) {
+                var text = String(turns);
+                var tw = txt.bitmap.measureTextWidth
+                    ? txt.bitmap.measureTextWidth(text)
+                    : Math.floor(FONT_SIZE * 0.6 * text.length);
+                txt.bitmap.drawText(text, 32 - tw - 2, 32 - 20, tw + 4, 20, 'right');
+                txt.visible = true;
+            } else {
+                txt.visible = false;
+            }
+        }
+    };
+
+    Battle_Hud.prototype.update_states = function() {
+        if (!this._state_icon || !this._battler) return;
+
+        if (this._battler.need_refresh_bhud_states) {
+            this.refresh_states();
+        }
+
+        if (!this._stateDataList || this._stateDataList.length === 0) return;
+
+        var n = this._stateDataList.length;
+        this._states_data[2] = (this._states_data[2] || 0) + 1;
+
+        if (n >= 3 && this._states_data[2] > TICK) {
+            this._states_data[2] = 0;
+            this._states_data[0] = (this._states_data[0] + 1) % n;
+            this._updateStateIconAndTurns();
+        }
+    };
+
+    //=========================================================================
+    // СОСТОЯНИЯ MOG: Line Mode (все иконки + цифры)
+    //=========================================================================
+    Battle_Hud.prototype.create_states2 = function() {
+        if (String(Moghunter.bhud_states_visible) !== 'true') return;
+        if (this._state_icon) this.removeChild(this._state_icon);
+        if (!this._battler) return;
+
+        this._state_icon = new Sprite();
+        this._state_icon.x = this._pos_x + Moghunter.bhud_states_pos_x;
+        this._state_icon.y = this._pos_y + Moghunter.bhud_states_pos_y;
+        this._state_icon.visible = false;
+        this.addChild(this._state_icon);
+        this._stateIcons = [];
+        this._stateTurnTexts = [];
+        this.refresh_states2();
+    };
+
+    Battle_Hud.prototype.refresh_states2 = function() {
+        this._battler.need_refresh_bhud_states = false;
+        this._state_icon.visible = false;
+
+        if (this._stateTurnTexts) {
+            for (var i = 0; i < this._stateTurnTexts.length; i++) {
+                var old = this._stateTurnTexts[i];
+                if (old && old.parent) old.parent.removeChild(old);
+            }
+        }
+        if (this._stateIcons) {
+            for (var i = 0; i < this._stateIcons.length; i++) {
+                var oi = this._stateIcons[i];
+                if (oi && oi.parent) oi.parent.removeChild(oi);
+            }
+        }
+
+        this._stateDataList = this.getStateDataList();
+        if (this._stateDataList.length === 0) {
+            this._lastStateTurns = {};
+            return;
+        }
+
+        var maxIcons = Math.min(this._stateDataList.length, Moghunter.bhud_statesMax);
+        this._stateIcons = [];
+        this._stateTurnTexts = [];
+        var w = Window_Base._iconWidth;
+        var align = Moghunter.bhud_statesAlign;
+
+        for (var i = 0; i < maxIcons; i++) {
+            var data = this._stateDataList[i];
+            var iconIndex = data.iconIndex;
+
+            var spr = new Sprite(this._state_img);
+            spr.setFrame(iconIndex % 16 * w, Math.floor(iconIndex / 16) * w, w, w);
+            if (align === 1) spr.x = -((w + 4) * i);
+            else if (align === 2) spr.y = (w + 4) * i;
+            else if (align === 3) spr.y = -((w + 4) * i);
+            else spr.x = (w + 4) * i;
+
+            var txt = new Sprite(new Bitmap(w, w));
+            txt.bitmap.fontSize = FONT_SIZE;
+            txt.bitmap.textColor = '#ffffff';
+            txt.bitmap.outlineColor = 'rgba(0,0,0,0.8)';
+            txt.bitmap.outlineWidth = 3;
+            txt.x = TEXT_OFFSET_X;
+            txt.y = TEXT_OFFSET_Y;
+            spr.addChild(txt);
+
+            this._stateIcons.push(spr);
+            this._stateTurnTexts.push(txt);
+            this._state_icon.addChild(spr);
+        }
+        this._state_icon.visible = true;
+        this._updateStateTurnsLine();
+
+        this._lastStateTurns = {};
+        var states = this._battler.states();
+        for (var i = 0; i < states.length; i++) {
+            this._lastStateTurns[states[i].id] = this._battler._stateTurns[states[i].id];
+        }
+    };
+
+    Battle_Hud.prototype._updateStateTurnsLine = function() {
+        if (!this._stateTurnTexts) return;
+        for (var i = 0; i < this._stateTurnTexts.length; i++) {
+            var txt = this._stateTurnTexts[i];
+            var data = this._stateDataList ? this._stateDataList[i] : null;
+            if (!txt) continue;
+            txt.bitmap.clear();
+            if (!data) { txt.visible = false; continue; }
+
+            var turns = data.turns;
+            var state = $dataStates[data.stateId];
+            if (!state || state.autoRemovalTiming === 0) turns = null;
+
+            if (turns !== null && turns > 0) {
+                var text = String(turns);
+                var tw = txt.bitmap.measureTextWidth
+                    ? txt.bitmap.measureTextWidth(text)
+                    : Math.floor(FONT_SIZE * 0.6 * text.length);
+                txt.bitmap.drawText(text, 32 - tw - 2, 32 - 20, tw + 4, 20, 'right');
+                txt.visible = true;
+            } else {
+                txt.visible = false;
+            }
+        }
+    };
+
+    Battle_Hud.prototype.update_states2 = function() {
+        if (!this._state_icon || !this._battler) return;
+        // Оптимизация: не пересчитываем каждый кадр — только когда есть изменения
+        if (!this._battler.need_refresh_bhud_states) return;
+        this._battler.need_refresh_bhud_states = false;
+
+        // Проверяем, изменился ли состав состояний (не только turns)
+        var current = this.getStateDataList();
+        var structureChanged = false;
+        if (!this._stateDataList || current.length !== this._stateDataList.length) {
+            structureChanged = true;
+        } else {
+            for (var i = 0; i < current.length; i++) {
+                if (current[i].stateId !== this._stateDataList[i].stateId) {
+                    structureChanged = true; break;
+                }
+            }
+        }
+
+        if (structureChanged) {
+            this.refresh_states2();
+        } else {
+            // Только turns изменились — обновляем тексты без пересоздания иконок
+            for (var i = 0; i < current.length; i++) {
+                this._stateDataList[i] = current[i];
+            }
+            this._updateStateTurnsLine();
+            this._lastStateTurns = {};
+            var states = this._battler.states();
+            for (var i = 0; i < states.length; i++) {
+                this._lastStateTurns[states[i].id] = this._battler._stateTurns[states[i].id];
+            }
+        }
+    };
+
+    //=========================================================================
+    // КЛИКИ ПО ИКОНКАМ АКТЁРА (MOG Battle_Hud)
+    //=========================================================================
+    Battle_Hud.prototype.processStateIconClick = function() {
+        if (!this._battler) return;
+        var isActor = this._battler.isActor();
+        if (!isActor && !ENABLE_FOR_ENEMIES) return;
         if (!TouchInput.isTriggered()) return;
+        if (!this.is_hud_visible()) return;
+
         var scene = SceneManager._scene;
         if (!(scene instanceof Scene_Battle)) return;
         if (scene._glossaryActive) return;
         if (scene._glossaryCancelBlock > 0) return;
         if (scene._stateGlossarySkipTouch > 0) return;
         if ($gameMessage.isBusy()) return;
+
         var tx = TouchInput.x, ty = TouchInput.y;
-        var spriteset = scene._spriteset;
-        if (!spriteset || !spriteset._enemySprites) return;
-        for (var i = 0; i < spriteset._enemySprites.length; i++) {
-            var spr = spriteset._enemySprites[i];
-            if (!spr || !spr._enemy) continue;
-            var ww = spr._weaknessWindow;
-            var icon = ww && ww._stateIconSprite;
-            if (!icon || !icon.visible) continue;
-            var b = icon.getBounds();
-            if (tx < b.x || tx >= b.x + b.width) continue;
-            if (ty < b.y || ty >= b.y + b.height) continue;
-            var activeStates = spr._enemy.states().filter(function(s) { return s.iconIndex > 0; });
-            if (activeStates.length === 0) continue;
-            var curIcon = icon._iconIndex;
-            var st = activeStates.find(function(s) { return s.iconIndex === curIcon; }) || activeStates[0];
-            var data = getEnemyGlossaryData(st.id);
+        if (this._stateType === 1) {
+            this.handleLineModeClick(tx, ty, scene);
+        } else {
+            this.handleTimingModeClick(tx, ty, scene);
+        }
+    };
+
+    Battle_Hud.prototype.handleTimingModeClick = function(tx, ty, scene) {
+        if (!this._stateIcons || this._stateIcons.length === 0) return;
+        if (!this._state_icon || !this._state_icon.visible) return;
+        if (!this._stateDataList || this._stateDataList.length === 0) return;
+
+        var n = this._stateDataList.length;
+        var shift = (this._states_data && this._states_data[0]) || 0;
+        var count = Math.min(2, n);
+
+        for (var i = 0; i < count; i++) {
+            var icon = this._stateIcons[i];
+            if (!icon.visible) continue;
+            if (!isHitLocal(icon, tx, ty)) continue;
+
+            var data = this._stateDataList[(shift + i) % n];
             if (!data) return;
-            openEnemyGlossary(scene, data);
+            var gData = getStateGlossaryData(data.stateId, this._sgcGlossaryActorId());
+            if (gData) this.openGlossaryForState(scene, gData);
             return;
         }
-    }
+    };
 
-    function getEnemyGlossaryData(stateId) {
-        var state = $dataStates[stateId];
-        if (!state || !state.note) return null;
-        var m = state.note.match(/<glossary:\s*0\s*\|([^>]+)>/i);
-        if (m) {
-            var parts = m[1].split('|').map(function(s) { return s.trim(); });
-            return {
-                stateId: stateId,
-                itemId: parseInt(parts[0]),
-                pageNum: parts[1] ? parseInt(parts[1]) : 1,
-                glossaryType: parts[2] ? parseInt(parts[2]) : 1,
-                category: parts[3] || null
-            };
+    Battle_Hud.prototype.handleLineModeClick = function(tx, ty, scene) {
+        if (!this._stateIcons || this._stateIcons.length === 0) return;
+        if (!this._stateDataList || this._stateDataList.length === 0) return;
+
+        for (var i = 0; i < this._stateIcons.length; i++) {
+            if (!isHitLocal(this._stateIcons[i], tx, ty)) continue;
+            var data = this._stateDataList[i];
+            if (!data) return;
+            var gData = getStateGlossaryData(data.stateId, this._sgcGlossaryActorId());
+            if (gData) this.openGlossaryForState(scene, gData);
+            return;
         }
-        var mi = state.note.match(/<glossaryItem:\s*(\d+)>/i);
-        if (!mi) return null;
-        var md = state.note.match(/<glossaryDesc:\s*(\d+)>/i);
-        var mt = state.note.match(/<glossaryType:\s*(\d+)>/i);
-        return {
-            stateId: stateId,
-            itemId: Number(mi[1]),
-            pageNum: md ? Number(md[1]) : 1,
-            glossaryType: mt ? Number(mt[1]) : 1
-        };
+    };
+
+    //=========================================================================
+    // КЛИКИ ПО ИКОНКАМ ВРАГОВ (Olivia, BossHP, vanilla)
+    //=========================================================================
+    function findStateByIcon(battler, iconIndex) {
+        if (!battler || !iconIndex) return null;
+        var states = battler.states();
+        for (var i = 0; i < states.length; i++) {
+            if (states[i].iconIndex === iconIndex) return states[i];
+        }
+        return null;
     }
 
-    function openEnemyGlossary(scene, data) {
-        SoundManager.playOk();
-        if (typeof window.GlossaryOverlay !== 'function') return;
-        if (!$dataItems[data.itemId]) return;
-        $gameParty.setSelectedGlossaryType(data.glossaryType);
-        scene._stateGlossarySkipTouch = 2;
-        if (!scene._glossaryOverlay) scene._glossaryOverlay = new window.GlossaryOverlay(scene);
-        scene._glossaryOverlay.show(data.glossaryType);
-        var navFn = null;
-        if (scene._spriteset && scene._spriteset.children) {
-            for (var k = 0; k < scene._spriteset.children.length; k++) {
-                var c = scene._spriteset.children[k];
-                if (c instanceof Battle_Hud && typeof c.navigateToItemAndPage === 'function') {
-                    navFn = c.navigateToItemAndPage.bind(c); break;
+    function tryOpenEnemyStateIcon(scene, battler, iconSpr, tx, ty) {
+        if (!iconSpr || !iconSpr.parent || !iconSpr.visible) return false;
+        if (iconSpr.opacity <= 0) return false;
+        if (!iconSpr._iconIndex) return false;
+
+        var p = absolutePos(iconSpr);
+        var left = p.x + CLICK_OFFSET_X;
+        var top  = p.y + CLICK_OFFSET_Y;
+        if (tx < left || tx >= left + ICON_W) return false;
+        if (ty < top  || ty >= top  + ICON_H) return false;
+
+        var state = findStateByIcon(battler, iconSpr._iconIndex);
+        if (!state) return false;
+        var data = getStateGlossaryData(state.id, 0);
+        if (!data) return false;
+
+        var hud = scene._battle_hud && scene._battle_hud[0];
+        if (!hud) return false;
+        hud.openGlossaryForState(scene, data);
+        return true;
+    }
+
+    function tryBossHpClick(scene, bossSpr, tx, ty) {
+        if (!bossSpr || !bossSpr.visible) return false;
+        if (!bossSpr._battler) return false;
+        if (!bossSpr._stateIcons || bossSpr._stateIcons.length === 0) return false;
+
+        var allIcons = bossSpr._battler.allIcons();
+        if (allIcons.length === 0) return false;
+
+        for (var i = 0; i < bossSpr._stateIcons.length; i++) {
+            var iconSpr = bossSpr._stateIcons[i];
+            if (!iconSpr || !iconSpr.parent || !iconSpr.visible) continue;
+
+            var p = absolutePos(iconSpr);
+            var left = p.x + CLICK_OFFSET_X;
+            var top  = p.y + CLICK_OFFSET_Y;
+            if (tx < left || tx >= left + ICON_W) continue;
+            if (ty < top  || ty >= top  + ICON_H) continue;
+
+            var iconIndex = allIcons[i];
+            if (!iconIndex) continue;
+            var state = findStateByIcon(bossSpr._battler, iconIndex);
+            if (!state) continue;
+            var data = getStateGlossaryData(state.id, 0);
+            if (!data) return false;
+
+            var hud = scene._battle_hud && scene._battle_hud[0];
+            if (!hud) return false;
+            hud.openGlossaryForState(scene, data);
+            return true;
+        }
+        return false;
+    }
+
+    Battle_Hud.prototype.processEnemyStateClicks = function(scene) {
+        if (!(scene instanceof Scene_Battle)) return;
+        if (!TouchInput.isTriggered()) return;
+        if (scene._glossaryActive) return;
+        if (scene._glossaryCancelBlock > 0) return;
+        if (scene._stateGlossarySkipTouch > 0) return;
+        if ($gameMessage.isBusy()) return;
+        if (!scene._battle_hud || !scene._battle_hud[0]) return;
+
+        var tx = TouchInput.x, ty = TouchInput.y;
+
+        // MOG BossHP — приоритет
+        if (scene._bosshp_sprites) {
+            if (tryBossHpClick(scene, scene._bosshp_sprites, tx, ty)) return;
+        }
+
+        // Спрайты врагов
+        if (scene._spriteset && scene._spriteset._enemySprites) {
+            var es = scene._spriteset._enemySprites;
+            for (var i = 0; i < es.length; i++) {
+                var spr = es[i];
+                if (!spr || !spr._battler) continue;
+                if (spr._battler.isDead()) continue;
+
+                if (spr._weaknessWindow && spr._weaknessWindow.contentsOpacity >= 128) {
+                    var wIcon = spr._weaknessWindow._stateIconSprite;
+                    if (tryOpenEnemyStateIcon(scene, spr._battler, wIcon, tx, ty)) return;
+                }
+                if (spr._stateIconSprite && spr._stateIconSprite.opacity > 0) {
+                    if (tryOpenEnemyStateIcon(scene, spr._battler, spr._stateIconSprite, tx, ty)) return;
                 }
             }
         }
-        if (!navFn && typeof Battle_Hud.prototype.navigateToItemAndPage === 'function') {
-            var fakeThis = { findCategoryIndex: Battle_Hud.prototype.findCategoryIndex };
-            navFn = Battle_Hud.prototype.navigateToItemAndPage.bind(fakeThis);
-        }
-        if (navFn) navFn(scene._glossaryOverlay, data);
-    }
+    };
 
-    // Одна обёртка update_sprites (объединяет две из оригинального плагина)
+    //=========================================================================
+    // ОБНОВЛЕНИЕ Battle_Hud (turn tracking + enemy clicks)
+    //=========================================================================
+    var _bh_update = Battle_Hud.prototype.update;
+    Battle_Hud.prototype.update = function() {
+        // 1. Turn tracking ДО _bh_update, чтобы update_states увидел флаг в этом же кадре
+        this._trackStateTurns();
+
+        // 2. Оригинал (внутри вызовет update_states / update_states2)
+        _bh_update.call(this);
+
+        // 3. Клики по состояниям врагов — только из первого HUD
+        if (this._hud_id === 0) {
+            this.processEnemyStateClicks(SceneManager._scene);
+        }
+    };
+
+    Battle_Hud.prototype._trackStateTurns = function() {
+        if (!this._battler) return;
+        var currentStates = this._battler.states();
+        var needRefresh = false;
+
+        if (!this._lastStateTurns) {
+            needRefresh = true;
+        } else if (Object.keys(this._lastStateTurns).length !== currentStates.length) {
+            needRefresh = true;
+        } else {
+            for (var i = 0; i < currentStates.length; i++) {
+                var id = currentStates[i].id;
+                if (this._battler._stateTurns[id] !== this._lastStateTurns[id]) {
+                    needRefresh = true; break;
+                }
+            }
+        }
+
+        if (needRefresh) {
+            this._lastStateTurns = {};
+            for (var i = 0; i < currentStates.length; i++) {
+                this._lastStateTurns[currentStates[i].id] = this._battler._stateTurns[currentStates[i].id];
+            }
+            this._battler.need_refresh_bhud_states = true;
+        }
+    };
+
+    //=========================================================================
+    // ОПТИМИЗАЦИЯ: update_sprites — только актёрские клики
+    // (враги теперь в Battle_Hud.update → processEnemyStateClicks)
+    //=========================================================================
     var _update_sprites_sgc = Battle_Hud.prototype.update_sprites;
     Battle_Hud.prototype.update_sprites = function() {
         _update_sprites_sgc.call(this);
         this.processStateIconClick();
-        processEnemyClick();
     };
 
-    //---------------------------------------------------------------------------
-    // SkillGlossaryShift: удержание Shift на навыке
-    //---------------------------------------------------------------------------
+    //=========================================================================
+    // ОПТИМИЗАЦИЯ: Game_BattlerBase.refresh — отслеживание смены состава
+    // (add/remove states → мгновенный refresh в том же кадре)
+    //=========================================================================
+    var _bgbb_refresh = Game_BattlerBase.prototype.refresh;
+    Game_BattlerBase.prototype.refresh = function() {
+        var prevStates = this._prevStates ? this._prevStates.slice() : null;
+        _bgbb_refresh.call(this);
+        var newStates = this.states().slice();
+        if (!prevStates || arrayDiff(prevStates, newStates)) {
+            this.need_refresh_bhud_states = true;
+        }
+        this._prevStates = newStates;
+    };
+
+    //=========================================================================
+    // SHIFT-УДЕРЖАНИЕ НА НАВЫКЕ → ГЛОССАРИЙ
+    // (из SkillGlossaryShift, без изменений в логике)
+    //=========================================================================
     if (typeof Window_BattleSkill !== 'undefined') {
         var HOLD_FRAMES_REQUIRED = Math.round(1.2 * 60);
         var SHIFT_MARGIN = 8;
@@ -372,40 +780,39 @@
             var matches = note.match(/<glossary:[^>]+>/gi) || [];
             var entries = [];
             for (var i = 0; i < matches.length; i++) {
-                var content = matches[i].slice(10, -1);
-                var parts = content.split('|').map(function(s) { return s.trim(); });
-                var actorId = parseInt(parts[0]);
-                var itemId = parseInt(parts[1]);
-                if (isNaN(actorId) || isNaN(itemId)) continue;
+                var parts = matches[i].slice(10, -1).split('|').map(function(s) { return s.trim(); });
+                var aId = parseInt(parts[0], 10), iId = parseInt(parts[1], 10);
+                if (isNaN(aId) || isNaN(iId)) continue;
                 entries.push({
-                    actorId: actorId, itemId: itemId,
-                    pageNum: (parts[2] && !isNaN(parseInt(parts[2]))) ? parseInt(parts[2]) : 1,
-                    glossaryType: (parts[3] && !isNaN(parseInt(parts[3]))) ? parseInt(parts[3]) : 1,
-                    category: (parts[4] && parts[4].length > 0) ? parts[4] : null
+                    actorId: aId, itemId: iId,
+                    pageNum:      parts[2] ? (parseInt(parts[2], 10) || 1) : 1,
+                    glossaryType: parts[3] ? (parseInt(parts[3], 10) || 1) : 1,
+                    category:     parts[4] || null
                 });
             }
             return entries;
-        }
-
-        function makeSkillData(skill, entry) {
-            return {
-                stateId: -1, skillId: skill.id, itemId: entry.itemId,
-                pageNum: entry.pageNum, glossaryType: entry.glossaryType, category: entry.category
-            };
         }
 
         function getSkillGlossaryData(skill, actorId) {
             if (!skill || !skill.note) return null;
             var entries = parseNewSkillEntries(skill.note);
             if (entries.length > 0) {
-                for (var i = 0; i < entries.length; i++) if (entries[i].actorId === actorId) return makeSkillData(skill, entries[i]);
-                for (var i = 0; i < entries.length; i++) if (entries[i].actorId === 0) return makeSkillData(skill, entries[i]);
+                for (var i = 0; i < entries.length; i++) {
+                    if (entries[i].actorId === actorId) {
+                        return _makeSkillData(skill, entries[i]);
+                    }
+                }
+                for (var i = 0; i < entries.length; i++) {
+                    if (entries[i].actorId === 0) {
+                        return _makeSkillData(skill, entries[i]);
+                    }
+                }
             }
             var mItem = skill.note.match(/<glossaryItem:\s*(\d+)>/i);
             if (!mItem) return null;
             var mDesc = skill.note.match(/<glossaryDesc:\s*(\d+)>/i);
             var mType = skill.note.match(/<glossaryType:\s*(\d+)>/i);
-            var mCat = skill.note.match(/<glossaryCategory:\s*([^>\r\n]+)>/i);
+            var mCat  = skill.note.match(/<glossaryCategory:\s*([^>\r\n]+)>/i);
             return {
                 stateId: -1, skillId: skill.id, itemId: Number(mItem[1]),
                 pageNum: mDesc ? Number(mDesc[1]) : 1,
@@ -414,19 +821,28 @@
             };
         }
 
-        function getHud(scene) { return scene && scene._battle_hud && scene._battle_hud[0]; }
+        function _makeSkillData(skill, entry) {
+            return {
+                stateId: -1, skillId: skill.id, itemId: entry.itemId,
+                pageNum: entry.pageNum, glossaryType: entry.glossaryType,
+                category: entry.category
+            };
+        }
+
         function getActorIdForWindow(w) {
-            return (w._actor && w._actor._actorId) || (BattleManager.actor() && BattleManager.actor()._actorId) || 0;
+            return (w._actor && w._actor._actorId)
+                || (BattleManager.actor() && BattleManager.actor()._actorId)
+                || 0;
         }
 
         Window_BattleSkill.prototype._ensureGlossaryProgressSprite = function() {
             var rect = this.itemRect(this.index());
             var iconSize = rect.width || Window_Base._iconWidth;
-            var expectedSize = iconSize + SHIFT_MARGIN * 2;
-            if (!this._glossaryProgressSprite || this._glossaryProgressSprite.bitmap.width !== expectedSize) {
+            var expected = iconSize + SHIFT_MARGIN * 2;
+            if (!this._glossaryProgressSprite || this._glossaryProgressSprite.bitmap.width !== expected) {
                 if (this._glossaryProgressSprite) this.removeChild(this._glossaryProgressSprite);
                 var spr = new Sprite();
-                spr.bitmap = new Bitmap(expectedSize, expectedSize);
+                spr.bitmap = new Bitmap(expected, expected);
                 spr.visible = false;
                 this.addChild(spr);
                 this._glossaryProgressSprite = spr;
@@ -461,6 +877,7 @@
             ctx.strokeStyle = 'rgba(255,255,255,0.95)';
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
+
             ctx.beginPath();
             ctx.moveTo(cx, cy_bottom);
             var remain = dist;
@@ -468,6 +885,7 @@
             if (remain > 0) { var step = Math.min(remain, h); ctx.lineTo(x_left, cy_bottom - step); remain -= step; }
             if (remain > 0) { var step = Math.min(remain, w / 2); ctx.lineTo(x_left + step, cy_top); remain -= step; }
             ctx.stroke();
+
             ctx.beginPath();
             ctx.moveTo(cx, cy_bottom);
             remain = dist;
@@ -475,6 +893,7 @@
             if (remain > 0) { var step = Math.min(remain, h); ctx.lineTo(x_right, cy_bottom - step); remain -= step; }
             if (remain > 0) { var step = Math.min(remain, w / 2); ctx.lineTo(x_right - step, cy_top); remain -= step; }
             ctx.stroke();
+
             bmp.fontSize = 16;
             bmp.textColor = '#ffffff';
             bmp.outlineColor = 'rgba(0,0,0,0.9)';
@@ -507,7 +926,7 @@
             var data = getSkillGlossaryData(skill, getActorIdForWindow(this));
             if (!data) return;
             var scene = SceneManager._scene;
-            var hud = getHud(scene);
+            var hud = scene._battle_hud && scene._battle_hud[0];
             if (!hud || typeof hud.openGlossaryForState !== 'function') return;
             hud.openGlossaryForState(scene, data);
         };
