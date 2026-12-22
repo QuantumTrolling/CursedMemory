@@ -274,6 +274,26 @@
  * @text [SP] Доп. сдвиг текста SP по X
  * @type number
  * @default 0
+ * 
+ *  * @param Close Button Image
+ * @text [Battle ESC] Файл кнопки закрытия боя
+ * @default close
+ *
+ * @param Close Button Margin Right
+ * @text [Battle ESC] Отступ справа
+ * @type number
+ * @default 5
+ *
+ * @param Close Button Margin Top
+ * @text [Battle ESC] Отступ сверху
+ * @type number
+ * @default 160
+ *
+ * @param Close Button Scale
+ * @text [Battle ESC] Масштаб
+ * @type number
+ * @decimals 2
+ * @default 1
  */
 
 /*~struct~ActorOffset:
@@ -319,6 +339,11 @@
     var SP_FONT_SIZE     = numParam('SP Font Size', 28);
     var COST_X_OFFSET    = numParam('Cost X Offset', 0);
     var SP_COST_X_OFFSET = numParam('SP Cost X Offset', 2);
+
+    var CLOSE_BTN_IMAGE  = String(params['Close Button Image'] || 'close');
+    var CLOSE_BTN_MARGIN_R = numParam('Close Button Margin Right', 5);
+    var CLOSE_BTN_MARGIN_T = numParam('Close Button Margin Top', 160);
+    var CLOSE_BTN_SCALE  = numParam('Close Button Scale', 1);
 
     var CAMERA_SPEED_DEFAULT  = Number(params['Camera Speed']  || 8);
     var CAMERA_SMOOTH_PREF    = Number(params['Camera Smooth'] || 0.30);
@@ -917,6 +942,7 @@
         this._updateBattleBackLayers();
         this._updateBattlePopups();
         this._updateSPLayout();
+        this.updateCloseButton();
     };
 
     Scene_Battle.prototype._updateSPLayout = function() {
@@ -1091,4 +1117,103 @@
         }
     };
 
+    //=========================================================================
+    // Close-кнопка ESC в Scene_Battle (из A_retreat_fix)
+    // Видна только в ход игрока и когда оверлей глоссария закрыт.
+    //=========================================================================
+    var _SB_scene_create_base = Scene_Battle.prototype.create;
+    Scene_Battle.prototype.create = function() {
+        _SB_scene_create_base.call(this);
+        this._createBattleCloseButton();
+    };
+
+    Scene_Battle.prototype._createBattleCloseButton = function() {
+        var bmp = ImageManager.loadPicture(CLOSE_BTN_IMAGE);
+        this._closeButton = new Sprite(bmp);
+        this._closeButton.scale.x = CLOSE_BTN_SCALE;
+        this._closeButton.scale.y = CLOSE_BTN_SCALE;
+        this._closeButton.opacity = 255;
+        this._closeButton.visible = false;
+        this._closeBtnHovered = false;
+        this.addChild(this._closeButton);
+    };
+
+    Scene_Battle.prototype.isCloseButtonTouched = function() {
+        var s = this._closeButton;
+        if (!s || !s.visible || !s.bitmap || !s.bitmap.isReady()) return false;
+        var local = s.worldTransform.applyInverse({ x: TouchInput.x, y: TouchInput.y });
+        return local.x >= 0 && local.y >= 0 &&
+               local.x < s.width && local.y < s.height;
+    };
+
+    Scene_Battle.prototype.isGlossaryOverlayActive = function() {
+        if (this._glossaryActive) return true;
+        if (this._glossaryOverlay && this._glossaryOverlay._active) return true;
+        return false;
+    };
+
+    Scene_Battle.prototype.onCloseButtonClick = function() {
+        var win = null;
+        if (this._actorWindow && this._actorWindow.active && this._actorWindow.visible) win = this._actorWindow;
+        else if (this._enemyWindow && this._enemyWindow.active && this._enemyWindow.visible) win = this._enemyWindow;
+        else if (this._skillWindow && this._skillWindow.active && this._skillWindow.visible) win = this._skillWindow;
+        else if (this._itemWindow && this._itemWindow.active && this._itemWindow.visible) win = this._itemWindow;
+        else if (this._actorCommandWindow && this._actorCommandWindow.active && this._actorCommandWindow.visible) win = this._actorCommandWindow;
+        else if (this._partyCommandWindow && this._partyCommandWindow.active && this._partyCommandWindow.visible) win = this._partyCommandWindow;
+
+        if (win && typeof win.processCancel === 'function') {
+            if (typeof win.isCancelEnabled !== 'function' || win.isCancelEnabled()) {
+                win.processCancel();
+            }
+        } else {
+            this.commandCancel();
+        }
+    };
+
+    Scene_Battle.prototype.updateCloseButton = function() {
+        var s = this._closeButton;
+        if (!s || !s.bitmap) return false;
+
+        var inputWindowActive =
+            (this._actorCommandWindow && this._actorCommandWindow.active) ||
+            (this._skillWindow && this._skillWindow.active) ||
+            (this._itemWindow && this._itemWindow.active) ||
+            (this._actorWindow && this._actorWindow.active) ||
+            (this._enemyWindow && this._enemyWindow.active);
+
+        var glossaryActive = this.isGlossaryOverlayActive();
+        var canUse = inputWindowActive && !$gameMessage.isBusy() && !glossaryActive;
+        s.visible = canUse;
+        if (!canUse) return false;
+
+        if (s.bitmap.isReady()) {
+            var w = s.bitmap.width * CLOSE_BTN_SCALE;
+            s.x = Graphics.boxWidth - w - CLOSE_BTN_MARGIN_R;
+            s.y = CLOSE_BTN_MARGIN_T;
+        }
+
+        var hovered = this.isCloseButtonTouched();
+        if (hovered !== this._closeBtnHovered) {
+            this._closeBtnHovered = hovered;
+            s.opacity = hovered ? 200 : 255;
+        }
+
+        if (TouchInput.isTriggered() && hovered) {
+            this.onCloseButtonClick();
+            return true;
+        }
+        return false;
+    };
+
+    Scene_Battle.prototype.terminate = (function() {
+        var _base = Scene_Battle.prototype.terminate;
+        return function() {
+            if (this._closeButton) {
+                this.removeChild(this._closeButton);
+                this._closeButton = null;
+            }
+            _base.call(this);
+        };
+    })();
+    
 })();

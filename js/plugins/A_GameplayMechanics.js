@@ -206,6 +206,7 @@
     DataManager.isDatabaseLoaded = function() {
         if (!_DataManager_isDatabaseLoaded.call(this)) return false;
         processSPNotetags();
+        processMPCostFlatNotetags($dataStates);
         return true;
     };
 
@@ -219,6 +220,22 @@
             for (var j = 0; j < lines.length; j++) {
                 if (lines[j].match(/<sp\s*cost:\s*(\d+)>/i)) {
                     skill.spCost = parseInt(RegExp.$1, 10);
+                }
+            }
+        }
+    }
+
+    function processMPCostFlatNotetags(group) {
+        if (!group) return;
+        var regex = /<(?:MP COST FLAT):\s*([+\-]?\d+)>/i;
+        for (var i = 1; i < group.length; i++) {
+            var obj = group[i];
+            if (!obj) continue;
+            obj.mpCostFlat = 0;
+            var lines = obj.note.split(/[\r\n]+/);
+            for (var j = 0; j < lines.length; j++) {
+                if (lines[j].match(regex)) {
+                    obj.mpCostFlat = parseInt(RegExp.$1, 10);
                 }
             }
         }
@@ -259,6 +276,105 @@
         if (!$gameSystem._consBat || $gameSystem._consBat.index === 0) {
             $gameParty.setSp(INIT_SP);
         }
+    };
+
+        //=========================================================================
+    // Olivia_OctoBattle: Break Shield — уменьшение только если элемент уязвим
+    //=========================================================================
+    if (typeof Imported !== 'undefined' && Imported.Olivia_OctoBattle) {
+        Game_Action.prototype.executeBreakShieldReduction = function(target, value) {
+            if (!target.isBreakStunned()) {
+                var elements = [];
+                if (typeof Imported !== 'undefined' && Imported.YEP_ElementCore) {
+                    elements = this.getItemElements();
+                } else {
+                    var elementId = this.item().damage.elementId;
+                    if (elementId < 0) elements = this.subject().attackElements();
+                    else elements = [elementId];
+                }
+                var weakRate = Olivia.OctoBattle.BreakShield.WeakRate;
+                var reached = elements.some(function(elId) {
+                    if (elId <= 0) return false;
+                    return target.elementRate(elId) >= weakRate;
+                });
+                if (reached) {
+                    var reduction = -1 * this.itemBreakShieldReduction(target);
+                    target.startBreakShieldReduceAnimation();
+                    target.alterBreakShield(reduction);
+                }
+            }
+        };
+    }
+
+    //=========================================================================
+    // Escape: отключение анимации + гарантированный Custom Remove Effect
+    // (замена Sprite_Actor.performEscape и Game_Actor.performEscapeSuccess)
+    //=========================================================================
+    var _Sprite_Actor_performEscape = Sprite_Actor.prototype.performEscape;
+    Sprite_Actor.prototype.performEscape = function() {
+        // Ничего — персонаж остаётся на месте
+    };
+
+    var _Game_Actor_performEscapeSuccess = Game_Actor.prototype.performEscapeSuccess;
+    Game_Actor.prototype.performEscapeSuccess = function() {
+        // Вместо startMove(300, 0, 60) — принудительное снятие состояний,
+        // чтобы сработал <Custom Remove Effect> (YEP_BuffsStatesCore).
+        this.removeBattleStates();
+    };
+
+    //=========================================================================
+    // MP Cost Flat State — <MP Cost Flat: ±x> на состояниях
+    // Полная замена Game_BattlerBase.skillMpCost (совместимо с YEP_SkillCore).
+    // ВАЖНО: плагин должен грузиться ПОСЛЕ YEP_SkillCore.
+    //=========================================================================
+    Game_BattlerBase.prototype.skillMpCost = function(skill) {
+        var cost = skill.mpCost;
+        var item = skill;
+        var a = this;
+        var user = this;
+        var subject = this;
+        var s = $gameSwitches._data;
+        var v = $gameVariables._data;
+        cost += this.mmp * skill.mpCostPer;
+
+        var code = skill.mpCostEval;
+        if (code) {
+            try {
+                eval(code);
+            } catch (e) {
+                if (typeof Yanfly !== 'undefined' && Yanfly.Util && Yanfly.Util.displayError) {
+                    Yanfly.Util.displayError(e, code, 'SKILL CUSTOM MP COST ERROR');
+                } else {
+                    throw e;
+                }
+            }
+        }
+
+        var baseCost = cost;
+        var flatBonus = 0;
+        var states = this.states();
+        for (var i = 0; i < states.length; i++) {
+            if (states[i].mpCostFlat) flatBonus += states[i].mpCostFlat;
+        }
+        if (baseCost > 0) cost += flatBonus;
+
+        return Math.max(0, Math.floor(cost * this.mcr));
+    };
+
+    //=========================================================================
+    // MOG / CTB bugfix: onTurnStart вызывается дважды
+    //=========================================================================
+    var _Game_Battler_onTurnStart = Game_Battler.prototype.onTurnStart;
+    Game_Battler.prototype.onTurnStart = function() {
+        if (this._bscTurnStartDone) return;
+        this._bscTurnStartDone = true;
+        _Game_Battler_onTurnStart.call(this);
+    };
+
+    var _Game_Battler_onTurnEnd = Game_Battler.prototype.onTurnEnd;
+    Game_Battler.prototype.onTurnEnd = function() {
+        this._bscTurnStartDone = false;
+        _Game_Battler_onTurnEnd.call(this);
     };
 
 })();
