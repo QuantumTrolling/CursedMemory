@@ -45,6 +45,18 @@
  * @param textOffsetY
  * @type number
  * @default 0
+ * 
+ *  * @param fontSize
+ * @type number
+ * @default 14
+ *
+ * @param textOffsetX
+ * @type number
+ * @default 0
+ *
+ * @param textOffsetY
+ * @type number
+ * @default 0
  */
 
 (function() {
@@ -54,13 +66,16 @@
     // ─── Параметры ─────────────────────────────────────────────────────────
     var coreParams = PluginManager.parameters('A_GlossaryCore') || {};
     var myParams   = PluginManager.parameters('A_GlossaryStates') || {};
-
-    var FONT_SIZE     = Number(myParams['fontSize'] || coreParams['fontSize'] || 14);
-    var TEXT_OFFSET_X = Number(myParams['textOffsetX'] || 0);
-    var TEXT_OFFSET_Y = Number(myParams['textOffsetY'] || 0);
-    var CLICK_OFFSET_X = Number(coreParams['ClickOffsetX'] || 0);
-    var CLICK_OFFSET_Y = Number(coreParams['ClickOffsetY'] || 0);
-    var ENABLE_FOR_ENEMIES = (coreParams['EnableForEnemies'] === 'true');
+    function pNum(obj, key, def) {
+        var v = obj[key];
+        return (v === undefined || v === '') ? def : Number(v);
+    }
+    var FONT_SIZE      = pNum(myParams, 'fontSize', pNum(coreParams, 'fontSize', 14));
+    var TEXT_OFFSET_X  = pNum(myParams, 'textOffsetX', 0);
+    var TEXT_OFFSET_Y  = pNum(myParams, 'textOffsetY', 0);
+    var CLICK_OFFSET_X = pNum(coreParams, 'ClickOffsetX', 0);
+    var CLICK_OFFSET_Y = pNum(coreParams, 'ClickOffsetY', 0);
+    var ENABLE_FOR_ENEMIES = (String(coreParams['EnableForEnemies'] || 'false') === 'true');
 
     var ICON_W = 32, ICON_H = 32, GAP = 4, TICK = 60;
 

@@ -29,14 +29,14 @@
  * дефолты 10 и 0.2. Теперь параметры читаются правильно. Если хотите сохранить
  * прежнее фактическое поведение — поставьте 10 и 0.2.
  *
- * @param OffsetX
+  * @param OffsetX
  * @type number
  * @default 0
  * @desc Общее смещение стрелки Turn по X
  *
  * @param OffsetY
  * @type number
- * @default 0
+ * @default -80
  * @desc Общее смещение стрелки Turn по Y
  *
  * @param Camera Speed
@@ -52,42 +52,42 @@
  *
  * @param Actor1X
  * @type number
- * @default 20
+ * @default -70
  * @desc Смещение по X для актора 1
  *
  * @param Actor1Y
  * @type number
- * @default -190
+ * @default -180
  * @desc Смещение по Y для актора 1
  *
  * @param Actor2X
  * @type number
- * @default 70
+ * @default -25
  * @desc Смещение по X для актора 2
  *
  * @param Actor2Y
  * @type number
- * @default -190
+ * @default -180
  * @desc Смещение по Y для актора 2
  *
  * @param Actor3X
  * @type number
- * @default 5
+ * @default -85
  * @desc Смещение по X для актора 3
  *
  * @param Actor3Y
  * @type number
- * @default -170
+ * @default -165
  * @desc Смещение по Y для актора 3
  *
  * @param Actor4X
  * @type number
- * @default 20
+ * @default -70
  * @desc Смещение по X для актора 4
  *
  * @param Actor4Y
  * @type number
- * @default -190
+ * @default -160
  * @desc Смещение по Y для актора 4
  *
  * @param Actor5X
@@ -97,37 +97,37 @@
  *
  * @param Actor5Y
  * @type number
- * @default -190
+ * @default -170
  * @desc Смещение по Y для актора 5
  *
  * @param Actor6X
  * @type number
- * @default 20
+ * @default -85
  * @desc Смещение по X для актора 6
  *
  * @param Actor6Y
  * @type number
- * @default -190
+ * @default -170
  * @desc Смещение по Y для актора 6
  *
  * @param Actor7X
  * @type number
- * @default 20
+ * @default -70
  * @desc Смещение по X для актора 7
  *
  * @param Actor7Y
  * @type number
- * @default -190
+ * @default -175
  * @desc Смещение по Y для актора 7
  *
  * @param Actor8X
  * @type number
- * @default 20
+ * @default -80
  * @desc Смещение по X для актора 8
  *
  * @param Actor8Y
  * @type number
- * @default -180
+ * @default -155
  * @desc Смещение по Y для актора 8
  *
  * @param Actor9X
@@ -142,12 +142,12 @@
  *
  * @param Actor10X
  * @type number
- * @default 20
+ * @default -75
  * @desc Смещение по X для актора 10
  *
  * @param Actor10Y
  * @type number
- * @default -190
+ * @default -120
  * @desc Смещение по Y для актора 10
  *
  * @param Actor11X
@@ -172,12 +172,12 @@
  *
  * @param Actor13X
  * @type number
- * @default 20
+ * @default -80
  * @desc Смещение по X для актора 13
  *
  * @param Actor13Y
  * @type number
- * @default -190
+ * @default -160
  * @desc Смещение по Y для актора 13
  *
  * @param Actor14X
@@ -212,53 +212,53 @@
  *
  * @param Actor17X
  * @type number
- * @default 20
+ * @default -80
  * @desc Смещение по X для актора 17
  *
  * @param Actor17Y
  * @type number
- * @default -190
+ * @default -175
  * @desc Смещение по Y для актора 17
  *
  * @param Actor18X
  * @type number
- * @default 0
+ * @default -70
  * @desc Смещение по X для актора 18
  *
  * @param Actor18Y
  * @type number
- * @default -230
+ * @default -205
  * @desc Смещение по Y для актора 18
  *
  * @param Actor19X
  * @type number
- * @default 0
+ * @default -70
  * @desc Смещение по X для актора 19
  *
  * @param Actor19Y
  * @type number
- * @default -230
+ * @default -205
  * @desc Смещение по Y для актора 19
  * 
  * @param SP Layout X Offset
  * @text [SP] Смещение плашки SP по X
  * @type number
- * @default 0
+ * @default -45
  *
  * @param SP Layout Y Offset
  * @text [SP] Смещение плашки SP по Y
  * @type number
- * @default -60
+ * @default -40
  *
  * @param SP Text X Offset
  * @text [SP] Смещение текста SP по X
  * @type number
- * @default 0
+ * @default -20
  *
  * @param SP Text Y Offset
  * @text [SP] Смещение текста SP по Y
  * @type number
- * @default 0
+ * @default 5
  *
  * @param SP Font Size
  * @text [SP] Размер шрифта SP
@@ -268,12 +268,12 @@
  * @param Cost X Offset
  * @text [Skill] Сдвиг стоимостей (AP/EP/SP) по X
  * @type number
- * @default 0
+ * @default 5
  *
  * @param SP Cost X Offset
  * @text [SP] Доп. сдвиг текста SP по X
  * @type number
- * @default 2
+ * @default 0
  */
 
 /*~struct~ActorOffset:
@@ -302,14 +302,23 @@
     // =========================================================================
     var PLUGIN_NAME = 'A_BattleHUDSystem';
     var params = PluginManager.parameters(PLUGIN_NAME) || {};
+    function numParam(key, def) {
+        var v = params[key];
+        return (v === undefined || v === '') ? def : Number(v);
+    }
 
-    var SP_LAYOUT_X   = Number(params['SP Layout X Offset'] || 0);
-    var SP_LAYOUT_Y   = Number(params['SP Layout Y Offset'] || -60);
-    var SP_TEXT_X     = Number(params['SP Text X Offset'] || 0);
-    var SP_TEXT_Y     = Number(params['SP Text Y Offset'] || 0);
-    var SP_FONT_SIZE  = Number(params['SP Font Size'] || 28);
-    var COST_X_OFFSET = Number(params['Cost X Offset'] || 0);
-    var SP_COST_X_OFFSET = Number(params['SP Cost X Offset'] || 2);
+    var CAMERA_SPEED_DEFAULT  = numParam('Camera Speed', 8);
+    var CAMERA_SMOOTH_PREF    = numParam('Camera Smooth', 0.30);
+    var CAMERA_SPEED_SLOW     = 0.10;
+    var CAMERA_SPEED_SNAP     = 0.15;
+
+    var SP_LAYOUT_X      = numParam('SP Layout X Offset', 0);
+    var SP_LAYOUT_Y      = numParam('SP Layout Y Offset', -60);
+    var SP_TEXT_X        = numParam('SP Text X Offset', 0);
+    var SP_TEXT_Y        = numParam('SP Text Y Offset', 0);
+    var SP_FONT_SIZE     = numParam('SP Font Size', 28);
+    var COST_X_OFFSET    = numParam('Cost X Offset', 0);
+    var SP_COST_X_OFFSET = numParam('SP Cost X Offset', 2);
 
     var CAMERA_SPEED_DEFAULT  = Number(params['Camera Speed']  || 8);
     var CAMERA_SMOOTH_PREF    = Number(params['Camera Smooth'] || 0.30);
@@ -317,8 +326,8 @@
     var CAMERA_SPEED_SNAP     = 0.15;   // внутренняя "быстрая" скорость BattleCamera.update
 
     function getActorOffset(actorId) {
-        var defX = Number(params['OffsetX'] || 0);
-        var defY = Number(params['OffsetY'] || 0);
+        var defX = numParam('OffsetX', 0);
+        var defY = numParam('OffsetY', -80);
         if (actorId >= 1 && actorId <= 19) {
             var ax = params['Actor' + actorId + 'X'];
             var ay = params['Actor' + actorId + 'Y'];
