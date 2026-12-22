@@ -2,19 +2,12 @@
 // A_TextLayoutFixes.js
 // ----------------------------------------------------------------------------
 // Объединяет text_box_v2 + text_box_v2Addon.
-//
-// Исправления по сравнению с оригиналами:
-//   - Параметр textAlign читался из неверного имени плагина ('HelpColumnsAlign')
-//     → теперь из 'A_TextLayoutFixes' с fallback на 'text_box_v2Addon'
-//     и 'HelpColumnsAlign'.
-//   - В text_box_v2 недостижимая ветка Window_BattleItem в else if
-//     → теперь Window_BattleItem в бою получает fittingHeight(6),
-//     остальные боевые окна — fittingHeight(5).
-//   - setText защищён от null.
-//
-// Заменяет: text_box_v2.js, text_box_v2Addon.js
-// Требует: YEP_MessageCore (опционально, для \n)
-// Порядок: после YEP_* / MOG / прочих, ДО A_Glossary*
+// Исправления:
+//   - Принудительное выравнивание по левому краю в help-окнах (обход MOG_SceneEquip).
+//   - Сохранение/восстановление состояния колонок при вложенных вызовах drawTextEx
+//     (больше не сбрасывается _multiCol после \N, \fb, \i и т.п.).
+//   - Корректная высота Window_Help (Window_BattleItem → 6 строк в бою).
+//   - Защита setText от null.
 //=============================================================================
 
 /*:
@@ -38,16 +31,7 @@
  * @help
  * \col[N] — включить режим колонок, разделитель '|'
  * \col[0] или \col[1] — вернуться к обычному тексту
- *
- * Пример:
- * \col[2]Сила: 10|Магия: 15
- * Ловкость: 20|Удача: 5
- * \col[0]Дополнительное описание.
- *
- * Работает в описании предметов, навыков, в магазине, экипировке и т.д.
- * В бою колонки автоматически отключаются.
- *
- * \n в тексте — перевод строки.
+ * \n — перевод строки
  */
 
 (function() {
@@ -73,18 +57,14 @@
     }
 
     //=========================================================================
-    // 1. Window_Help.initialize — высота по сцене (из text_box_v2, исправлено)
+    // 1. Window_Help.initialize — высота по сцене
     //=========================================================================
     var _Window_Help_initialize = Window_Help.prototype.initialize;
     Window_Help.prototype.initialize = function(numLines) {
         var scene = SceneManager._scene;
         var height;
         if (scene instanceof Scene_Battle) {
-            if (this instanceof Window_BattleItem) {
-                height = this.fittingHeight(6);
-            } else {
-                height = this.fittingHeight(5);
-            }
+            height = (this instanceof Window_BattleItem) ? this.fittingHeight(6) : this.fittingHeight(5);
         } else if (scene instanceof Scene_Skill) {
             height = this.fittingHeight(5);
         } else if (scene instanceof Scene_Item ||
@@ -100,7 +80,7 @@
     };
 
     //=========================================================================
-    // 2. Window_Help.setText — \n → перевод строки (из text_box_v2, защищено от null)
+    // 2. Window_Help.setText — \n → перевод строки
     //=========================================================================
     var _Window_Help_setText = Window_Help.prototype.setText;
     Window_Help.prototype.setText = function(text) {
@@ -121,23 +101,69 @@
         this._colIndex = 0;
         this._colBaseX = 0;
         this._colWidth = 0;
+        this._inDrawTextEx = false;
     };
 
     //=========================================================================
-    // 4. Window_Base.drawTextEx — сброс колонок перед каждым вызовом
+    // 4. Window_Base.drawTextEx — с сохранением состояния при вложенных вызовах
+    //    + принудительное выравнивание влево для help-окон
     //=========================================================================
     var _Window_Base_drawTextEx = Window_Base.prototype.drawTextEx;
     Window_Base.prototype.drawTextEx = function(text, x, y) {
+        // Принудительное выравнивание влево для help-окон (MOG_SceneEquip и др.)
+        if (TEXT_ALIGN === 'left') {
+            var scene = SceneManager._scene;
+            if (this instanceof Window_Help ||
+                (scene && scene._helpWindow === this)) {
+                x = this.textPadding();
+            }
+        }
+
+        if (this._inDrawTextEx) {
+            // Вложенный вызов (например, \N / \fb / \i из YEP/MOG):
+            // сохраняем внешнее состояние колонок и восстанавливаем после.
+            var saved = {
+                multiCol: this._multiCol,
+                colCount: this._colCount,
+                colIndex: this._colIndex,
+                colBaseX: this._colBaseX,
+                colWidth: this._colWidth
+            };
+            this._multiCol = false;
+            this._colCount = 0;
+            this._colIndex = 0;
+            this._colBaseX = x;
+            this._colWidth = 0;
+            try {
+                return _Window_Base_drawTextEx.call(this, text, x, y);
+            } finally {
+                this._multiCol = saved.multiCol;
+                this._colCount = saved.colCount;
+                this._colIndex = saved.colIndex;
+                this._colBaseX = saved.colBaseX;
+                this._colWidth = saved.colWidth;
+            }
+        }
+
+        this._inDrawTextEx = true;
         this._multiCol = false;
         this._colCount = 0;
         this._colIndex = 0;
         this._colBaseX = x;
         this._colWidth = 0;
-        return _Window_Base_drawTextEx.call(this, text, x, y);
+        try {
+            return _Window_Base_drawTextEx.call(this, text, x, y);
+        } finally {
+            this._inDrawTextEx = false;
+            this._multiCol = false;
+            this._colCount = 0;
+            this._colIndex = 0;
+            this._colWidth = 0;
+        }
     };
 
     //=========================================================================
-    // 5. Window_Base.processEscapeCharacter — \col[N]
+    // 5. processEscapeCharacter — \col[N]
     //=========================================================================
     var _Window_Base_processEscape = Window_Base.prototype.processEscapeCharacter;
     Window_Base.prototype.processEscapeCharacter = function(code, textState) {
@@ -161,7 +187,7 @@
     };
 
     //=========================================================================
-    // 6. Window_Base.processNormalCharacter — разделитель '|'
+    // 6. processNormalCharacter — разделитель '|'
     //=========================================================================
     var _Window_Base_processNormal = Window_Base.prototype.processNormalCharacter;
     Window_Base.prototype.processNormalCharacter = function(textState) {
@@ -177,7 +203,7 @@
     };
 
     //=========================================================================
-    // 7. Window_Base.processNewLine — сброс colIndex
+    // 7. processNewLine — сброс colIndex
     //=========================================================================
     var _Window_Base_processNewLine = Window_Base.prototype.processNewLine;
     Window_Base.prototype.processNewLine = function(textState) {
@@ -189,7 +215,7 @@
     };
 
     //=========================================================================
-    // 8. Window_Help.refresh — выравнивание текста
+    // 8. Window_Help.refresh — выравнивание
     //=========================================================================
     var _Window_Help_refresh = Window_Help.prototype.refresh;
     Window_Help.prototype.refresh = function() {
