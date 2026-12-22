@@ -275,7 +275,69 @@
  * @type number
  * @default 0
  * 
- *  * @param Close Button Image
+ * @param Icon Mapping
+ * @text [Popups] Иконки элементов (JSON)
+ * @default {"1": 205, "2": 207, "3": 186, "4": 188, "5": 191, "6": 190, "7": 187, "8": 189, "9": 206}
+ *
+ * @param Icon Position
+ * @text [Popups] Позиция иконок
+ * @type select
+ * @option right
+ * @option left
+ * @option top
+ * @option bottom
+ * @default right
+ *
+ * @param Icon Offset X
+ * @text [Popups] Смещение X
+ * @type number
+ * @default -10
+ *
+ * @param Icon Offset Y
+ * @text [Popups] Смещение Y
+ * @type number
+ * @default 40
+ *
+ * @param Icon Scale
+ * @text [Popups] Масштаб иконок
+ * @type number
+ * @decimals 2
+ * @default 1.00
+ *
+ * @param Max Icons
+ * @text [Popups] Макс. иконок
+ * @type number
+ * @default 9
+ *
+ * @param Actor Scale X
+ * @text [Fade] Actor Scale X
+ * @type select
+ * @option 1
+ * @value 1
+ * @option -1
+ * @value -1
+ * @default -1
+ *
+ * @param Enemy Scale X
+ * @text [Fade] Enemy Scale X
+ * @type select
+ * @option 1
+ * @value 1
+ * @option -1
+ * @value -1
+ * @default 1
+ *
+ * @param Fade Frames
+ * @text [Fade] Длительность проявления (кадры)
+ * @type number
+ * @default 60
+ *
+ * @param Black Duration (ms)
+ * @text [Fade] Длительность чёрного экрана (мс)
+ * @type number
+ * @default 5000
+ * 
+ * @param Close Button Image
  * @text [Battle ESC] Файл кнопки закрытия боя
  * @default close
  *
@@ -339,6 +401,29 @@
     var SP_FONT_SIZE     = numParam('SP Font Size', 28);
     var COST_X_OFFSET    = numParam('Cost X Offset', 0);
     var SP_COST_X_OFFSET = numParam('SP Cost X Offset', 2);
+
+        var ICON_MAPPING = {};
+    try {
+        var rawMapping = JSON.parse(String(params['Icon Mapping'] || '{}'));
+        for (var key in rawMapping) {
+            if (rawMapping.hasOwnProperty(key)) {
+                var numKey = Number(key);
+                if (!isNaN(numKey)) ICON_MAPPING[numKey] = rawMapping[key];
+            }
+        }
+    } catch (e) {}
+
+    var ICON_POSITION   = String(params['Icon Position'] || 'right');
+    var ICON_OFFSET_X   = numParam('Icon Offset X', -10);
+    var ICON_OFFSET_Y   = numParam('Icon Offset Y', 40);
+    var ICON_SCALE      = numParam('Icon Scale', 1.00);
+    var MAX_ICONS       = numParam('Max Icons', 9);
+
+    var ACTOR_SCALE_X   = numParam('Actor Scale X', -1);
+    var ENEMY_SCALE_X   = numParam('Enemy Scale X', 1);
+    var FBF_FADE_FRAMES = Math.max(1, numParam('Fade Frames', 60));
+    var FBF_BLACK_MS    = Math.max(0, numParam('Black Duration (ms)', 5000));
+    var FBF_BLACK_FRAMES = Math.ceil(FBF_BLACK_MS * 60 / 1000);
 
     var CLOSE_BTN_IMAGE  = String(params['Close Button Image'] || 'close');
     var CLOSE_BTN_MARGIN_R = numParam('Close Button Margin Right', 5);
@@ -927,6 +1012,9 @@
                 win.y = sprite.y - sprite.height + (win._factorY || 0);
             }
         }
+
+                // --- Блок 3: depth sort (из YED_SideviewBattler_C) ---
+        this._updateBattlerDepthSort();
     };
 
     // =========================================================================
@@ -943,6 +1031,7 @@
         this._updateBattlePopups();
         this._updateSPLayout();
         this.updateCloseButton();
+        this._updateFbfOverlay();
     };
 
     Scene_Battle.prototype._updateSPLayout = function() {
@@ -1216,4 +1305,460 @@
         };
     })();
     
+    //=========================================================================
+    // EDamageIcons (иконки элементов/состояний в попапах урона)
+    //=========================================================================
+    if (typeof Imported !== 'undefined' &&
+        Imported.LGP_BetterDamagePopup &&
+        Imported.YEP_ElementCore) {
+
+        var _DataManager_isDatabaseLoaded_edi = DataManager.isDatabaseLoaded;
+        DataManager.isDatabaseLoaded = function() {
+            if (!_DataManager_isDatabaseLoaded_edi.call(this)) return false;
+            if (!DataManager._edIconParsed) {
+                DataManager._edIconParsed = true;
+                for (var i = 1; i < $dataStates.length; i++) {
+                    var state = $dataStates[i];
+                    if (state && state.note && state.note.match(/<State Damage Icon>/i)) {
+                        state._stateDamageIcon = true;
+                    }
+                }
+            }
+            return true;
+        };
+
+        if (typeof Imported !== 'undefined' && Imported.YEP_BuffsStatesCore) {
+            var _EDI_customEffectEval = Game_Battler.prototype.customEffectEval;
+            Game_Battler.prototype.customEffectEval = function(stateId, type) {
+                var state = $dataStates[stateId];
+                if (state && state._stateDamageIcon &&
+                    state.customEffectEval && state.customEffectEval[type] !== '') {
+                    this._pendingStateDamageIcon = state.iconIndex;
+                }
+                _EDI_customEffectEval.call(this, stateId, type);
+                if (this._pendingStateDamageIcon !== undefined) {
+                    delete this._pendingStateDamageIcon;
+                }
+            };
+        }
+
+        Game_Battler.prototype.startDamagePopup = function() {
+            var result = this.result();
+            if (result.missed || result.evaded) {
+                var copyResult = JsonEx.makeDeepCopy(result);
+                copyResult.hpAffected = false;
+                copyResult.mpDamage = 0;
+                copyResult.tpDamage = 0;
+                copyResult.addedStates = [];
+                copyResult.removedStates = [];
+                copyResult.addedBuffs = [];
+                copyResult.addedDebuffs = [];
+                copyResult.removedBuffs = [];
+                copyResult.itemElements = [];
+                this._damagePopup.push(copyResult);
+            }
+            if (result.hpAffected) {
+                var copyResult = JsonEx.makeDeepCopy(result);
+                copyResult.mpDamage = 0;
+                copyResult.tpDamage = 0;
+                copyResult.missed = false;
+                copyResult.evaded = false;
+                copyResult.addedStates = [];
+                copyResult.removedStates = [];
+                copyResult.addedBuffs = [];
+                copyResult.addedDebuffs = [];
+                copyResult.removedBuffs = [];
+                if (this._pendingStateDamageIcon !== undefined && this._pendingStateDamageIcon !== null) {
+                    copyResult._stateDamageIcon = this._pendingStateDamageIcon;
+                    delete this._pendingStateDamageIcon;
+                }
+                this._damagePopup.push(copyResult);
+            }
+            if (result.mpDamage !== 0) {
+                var copyResult = JsonEx.makeDeepCopy(result);
+                copyResult.hpAffected = false;
+                copyResult.tpDamage = 0;
+                copyResult.missed = false;
+                copyResult.evaded = false;
+                copyResult.addedStates = [];
+                copyResult.removedStates = [];
+                copyResult.addedBuffs = [];
+                copyResult.addedDebuffs = [];
+                copyResult.removedBuffs = [];
+                copyResult.itemElements = [];
+                if (this._pendingStateDamageIcon !== undefined && this._pendingStateDamageIcon !== null) {
+                    copyResult._stateDamageIcon = this._pendingStateDamageIcon;
+                    delete this._pendingStateDamageIcon;
+                }
+                this._damagePopup.push(copyResult);
+            }
+            if (result.tpDamage !== 0) {
+                var copyResult = JsonEx.makeDeepCopy(result);
+                copyResult.hpAffected = false;
+                copyResult.mpDamage = 0;
+                copyResult.missed = false;
+                copyResult.evaded = false;
+                copyResult.addedStates = [];
+                copyResult.removedStates = [];
+                copyResult.addedBuffs = [];
+                copyResult.addedDebuffs = [];
+                copyResult.removedBuffs = [];
+                copyResult.itemElements = [];
+                if (this._pendingStateDamageIcon !== undefined && this._pendingStateDamageIcon !== null) {
+                    copyResult._stateDamageIcon = this._pendingStateDamageIcon;
+                    delete this._pendingStateDamageIcon;
+                }
+                this._damagePopup.push(copyResult);
+            }
+            if (result.isStatusAffected()) {
+                var copyResult = JsonEx.makeDeepCopy(result);
+                copyResult.clear();
+                copyResult.addedStates = result.addedStates;
+                copyResult.removedStates = result.removedStates;
+                copyResult.addedBuffs = result.addedBuffs;
+                copyResult.addedDebuffs = result.addedDebuffs;
+                copyResult.removedBuffs = result.removedBuffs;
+                copyResult.itemElements = [];
+                this._damagePopup.push(copyResult);
+            }
+        };
+
+        var _Sprite_Damage_drawDefaultNumber = Sprite_Damage.prototype.drawDefaultNumber;
+        Sprite_Damage.prototype.drawDefaultNumber = function() {
+            _Sprite_Damage_drawDefaultNumber.call(this);
+            if (this._result && this._result._stateDamageIcon) {
+                this._addStateIcon();
+            } else if (this._result && this._result.itemElements && this._result.itemElements.length > 0) {
+                this._addElementIcons();
+            }
+        };
+
+        Sprite_Damage.prototype._addStateIcon = function() {
+            var numberSprite = this.getChild('number');
+            if (!numberSprite) return;
+            if (numberSprite._elementIconContainer) {
+                numberSprite.removeChild(numberSprite._elementIconContainer);
+            }
+            var container = new Sprite();
+            numberSprite._elementIconContainer = container;
+            numberSprite.addChild(container);
+            var iconBitmap = ImageManager.loadSystem('IconSet');
+            var pw = Window_Base._iconWidth;
+            var ph = Window_Base._iconHeight;
+            var iconIndex = this._result._stateDamageIcon;
+            var tw = numberSprite.bitmap ? numberSprite.bitmap.width  : 0;
+            var th = numberSprite.bitmap ? numberSprite.bitmap.height : 0;
+            var totalWidth = pw * ICON_SCALE;
+            var startX, startY;
+            switch (ICON_POSITION) {
+                case 'right':
+                    startX = tw / 2 + ICON_OFFSET_X;
+                    startY = -th / 2 + ICON_OFFSET_Y - (ph * ICON_SCALE) / 2;
+                    break;
+                case 'left':
+                    startX = -tw / 2 - totalWidth - ICON_OFFSET_X;
+                    startY = -th / 2 + ICON_OFFSET_Y - (ph * ICON_SCALE) / 2;
+                    break;
+                case 'top':
+                    startX = -totalWidth / 2 + ICON_OFFSET_X;
+                    startY = -th - ICON_OFFSET_Y - ph * ICON_SCALE;
+                    break;
+                case 'bottom':
+                    startX = -totalWidth / 2 + ICON_OFFSET_X;
+                    startY = ICON_OFFSET_Y;
+                    break;
+            }
+            container.x = startX;
+            container.y = startY;
+            container._baseX = startX;
+            container._baseY = startY;
+            container._baseAnchorX = numberSprite.anchor.x;
+            container._baseAnchorY = numberSprite.anchor.y;
+            var iconSprite = new Sprite();
+            iconSprite.bitmap = new Bitmap(pw, ph);
+            var sx = iconIndex % 16 * pw;
+            var sy = Math.floor(iconIndex / 16) * ph;
+            iconSprite.bitmap.blt(iconBitmap, sx, sy, pw, ph, 0, 0);
+            iconSprite.scale.x = ICON_SCALE;
+            iconSprite.scale.y = ICON_SCALE;
+            container.addChild(iconSprite);
+            delete this._result._stateDamageIcon;
+        };
+
+        Sprite_Damage.prototype._addElementIcons = function() {
+            var result = this._result;
+            var elements = result.itemElements.filter(function(elId) {
+                return ICON_MAPPING[elId] !== undefined;
+            });
+            if (elements.length === 0) return;
+            if (MAX_ICONS > 0 && elements.length > MAX_ICONS) elements = elements.slice(0, MAX_ICONS);
+            var numberSprite = this.getChild('number');
+            if (!numberSprite) return;
+            if (numberSprite._elementIconContainer) {
+                numberSprite.removeChild(numberSprite._elementIconContainer);
+            }
+            var container = new Sprite();
+            numberSprite._elementIconContainer = container;
+            numberSprite.addChild(container);
+            var iconBitmap = ImageManager.loadSystem('IconSet');
+            var pw = Window_Base._iconWidth;
+            var ph = Window_Base._iconHeight;
+            var tw = numberSprite.bitmap ? numberSprite.bitmap.width  : 0;
+            var th = numberSprite.bitmap ? numberSprite.bitmap.height : 0;
+            var totalIconsWidth = elements.length * pw * ICON_SCALE;
+            var startX, startY;
+            switch (ICON_POSITION) {
+                case 'right':
+                    startX = tw / 2 + ICON_OFFSET_X;
+                    startY = -th / 2 + ICON_OFFSET_Y - (ph * ICON_SCALE) / 2;
+                    break;
+                case 'left':
+                    startX = -tw / 2 - totalIconsWidth - ICON_OFFSET_X;
+                    startY = -th / 2 + ICON_OFFSET_Y - (ph * ICON_SCALE) / 2;
+                    break;
+                case 'top':
+                    startX = -totalIconsWidth / 2 + ICON_OFFSET_X;
+                    startY = -th - ICON_OFFSET_Y - ph * ICON_SCALE;
+                    break;
+                case 'bottom':
+                    startX = -totalIconsWidth / 2 + ICON_OFFSET_X;
+                    startY = ICON_OFFSET_Y;
+                    break;
+            }
+            container.x = startX;
+            container.y = startY;
+            container._baseX = startX;
+            container._baseY = startY;
+            container._baseAnchorX = numberSprite.anchor.x;
+            container._baseAnchorY = numberSprite.anchor.y;
+            for (var i = 0; i < elements.length; i++) {
+                var iconIndex = ICON_MAPPING[elements[i]];
+                var iconSprite = new Sprite();
+                iconSprite.bitmap = new Bitmap(pw, ph);
+                var sx = iconIndex % 16 * pw;
+                var sy = Math.floor(iconIndex / 16) * ph;
+                iconSprite.bitmap.blt(iconBitmap, sx, sy, pw, ph, 0, 0);
+                iconSprite.scale.x = ICON_SCALE;
+                iconSprite.scale.y = ICON_SCALE;
+                iconSprite.x = i * pw * ICON_SCALE;
+                container.addChild(iconSprite);
+            }
+        };
+
+        var _EDI_Sprite_Damage_update = Sprite_Damage.prototype.update;
+        Sprite_Damage.prototype.update = function() {
+            _EDI_Sprite_Damage_update.call(this);
+            this._updateElementIconPosition();
+        };
+
+        Sprite_Damage.prototype._updateElementIconPosition = function() {
+            var numberSprite = this.getChild('number');
+            if (!numberSprite || !numberSprite._elementIconContainer) return;
+            var container = numberSprite._elementIconContainer;
+            if (container._baseY === undefined) return;
+            var anchorDiffX = numberSprite.anchor.x - container._baseAnchorX;
+            var anchorDiffY = numberSprite.anchor.y - container._baseAnchorY;
+            var w = numberSprite.bitmap ? numberSprite.bitmap.width : 0;
+            var h = numberSprite.bitmap ? numberSprite.bitmap.height : 0;
+            container.x = container._baseX - anchorDiffX * w;
+            container.y = container._baseY - anchorDiffY * h;
+        };
+    }
+
+    //=========================================================================
+    // ForceBattleFade — NoBattleFlip + затемнение боя
+    //=========================================================================
+    function forceScale(sprite, target) {
+        if (!sprite || !sprite.scale) return;
+        if (sprite._mainSprite && sprite._mainSprite.scale) {
+            if (sprite.scale.x !== 1) sprite.scale.x = 1;
+            if (sprite._mainSprite.scale.x !== target) sprite._mainSprite.scale.x = target;
+            if (sprite._weaponSprite && sprite._weaponSprite.scale && sprite._weaponSprite.scale.x !== target) {
+                sprite._weaponSprite.scale.x = target;
+            }
+            if (sprite._stateSprite && sprite._stateSprite.scale && sprite._stateSprite.scale.x !== target) {
+                sprite._stateSprite.scale.x = target;
+            }
+        } else {
+            if (sprite.scale.x !== target) sprite.scale.x = target;
+        }
+    }
+
+    var _Sprite_Actor_update_fbf = Sprite_Actor.prototype.update;
+    Sprite_Actor.prototype.update = function() {
+        _Sprite_Actor_update_fbf.call(this);
+        forceScale(this, ACTOR_SCALE_X);
+    };
+
+    var _Sprite_Enemy_update_fbf = Sprite_Enemy.prototype.update;
+    Sprite_Enemy.prototype.update = function() {
+        _Sprite_Enemy_update_fbf.call(this);
+        forceScale(this, ENEMY_SCALE_X);
+    };
+
+    var _SB_scene_start_fbf = Scene_Battle.prototype.start;
+    Scene_Battle.prototype.start = function() {
+        _SB_scene_start_fbf.call(this);
+        if (this._fbfStarted) return;
+        this._fbfStarted = true;
+        this._fbfClearNativeFade();
+        this._fbfStartTransition();
+    };
+
+    Scene_Battle.prototype._fbfBringOverlayToFront = function() {
+        var overlay = this._fbfOverlay;
+        if (!overlay) return;
+        if (overlay.parent !== this) { this.addChild(overlay); return; }
+        var children = this.children;
+        if (!children || children.length === 0) return;
+        var lastIndex = children.length - 1;
+        if (children[lastIndex] === overlay) return;
+        if (typeof this.setChildIndex === 'function') this.setChildIndex(overlay, lastIndex);
+        else { this.removeChild(overlay); this.addChild(overlay); }
+    };
+
+    Scene_Battle.prototype._fbfCreateOverlay = function() {
+        if (this._fbfOverlay) return;
+        var bitmap = new Bitmap(Graphics.width, Graphics.height);
+        bitmap.fillAll('#000000');
+        var sprite = new Sprite(bitmap);
+        sprite.x = 0; sprite.y = 0;
+        sprite.opacity = 255;
+        sprite.visible = true;
+        this._fbfOverlay = sprite;
+        this.addChild(sprite);
+        this._fbfBringOverlayToFront();
+    };
+
+    Scene_Battle.prototype._fbfStartTransition = function() {
+        if (!this._fbfStarted) return;
+        this._fbfCreateOverlay();
+        this._fbfOverlay.visible = true;
+        this._fbfOverlay.opacity = 255;
+        this._fbfPhase = 'black';
+        this._fbfTimer = FBF_BLACK_FRAMES;
+        this._fbfBringOverlayToFront();
+    };
+
+    Scene_Battle.prototype._fbfClearNativeFade = function() {
+        if (this._fadeSprite) {
+            this._fadeSprite.opacity = 0;
+            this._fadeSprite.visible = false;
+        }
+        this._fadeDuration = 0;
+        this._fadeSign = 0;
+    };
+
+    var _SB_updateBattleProcess_fbf = Scene_Battle.prototype.updateBattleProcess;
+    Scene_Battle.prototype.updateBattleProcess = function() {
+        if (this._fbfPhase) {
+            if ($gameSystem && $gameSystem._consBatime > 0) $gameSystem._consBatime--;
+            return;
+        }
+        _SB_updateBattleProcess_fbf.call(this);
+    };
+
+    Scene_Battle.prototype._updateFbfOverlay = function() {
+        if (!this._fbfStarted) return;
+        if (this._fbfOverlay) this._fbfBringOverlayToFront();
+        if (!this._fbfPhase) return;
+
+        if (this._fbfPhase === 'black') {
+            if (--this._fbfTimer <= 0) {
+                this._fbfPhase = 'fadeIn';
+                this._fbfTimer = FBF_FADE_FRAMES;
+            }
+            return;
+        }
+        if (this._fbfPhase === 'fadeIn') {
+            this._fbfTimer--;
+            var progress = this._fbfTimer / FBF_FADE_FRAMES;
+            this._fbfOverlay.opacity = Math.max(0, Math.min(255, Math.round(255 * progress)));
+            if (this._fbfTimer <= 0) {
+                this.removeChild(this._fbfOverlay);
+                this._fbfOverlay.bitmap = null;
+                this._fbfOverlay = null;
+                this._fbfPhase = null;
+                this._fbfTimer = 0;
+            }
+        }
+    };
+
+    if (typeof BattleManager.isConsBattle === 'function') {
+        var _BM_processVictory_fbf = BattleManager.processVictory;
+        BattleManager.processVictory = function() {
+            if (typeof this.isConsBattle === 'function' && this.isConsBattle()) {
+                var scene = SceneManager._scene;
+                if (scene instanceof Scene_Battle && scene._fbfStarted) {
+                    scene._fbfStartTransition();
+                }
+            }
+            return _BM_processVictory_fbf.call(this);
+        };
+    }
+
+    //=========================================================================
+    // f5Disable (отключение перезагрузки по F5)
+    //=========================================================================
+    var _SceneManager_onKeyDown_f5 = SceneManager.onKeyDown;
+    SceneManager.onKeyDown = function(event) {
+        if (event.keyCode !== 116) {
+            _SceneManager_onKeyDown_f5.call(this, event);
+        }
+    };
+
+    //=========================================================================
+    // Depth sort (перенесено из YED_SideviewBattler_C)
+    //=========================================================================
+    Spriteset_Battle.prototype._getSpriteVisualBottom = function(sp) {
+        if (!sp) return 0;
+        var y = sp.y || 0;
+        if (sp._mainSprite) y += (sp._mainSprite.y || 0);
+        var aY = sp.anchor ? sp.anchor.y : 1;
+        if (aY !== 1) {
+            var bmp = (sp._mainSprite && sp._mainSprite.bitmap) || sp.bitmap;
+            var frameH = 0;
+            if (bmp && bmp.isReady && bmp.isReady() && bmp.height > 0) {
+                var battler = sp._actor || sp._enemy;
+                var sizes = (battler && battler.getSideviewFrameSizes) ? battler.getSideviewFrameSizes() : null;
+                if (sizes && sizes[1] > 0) frameH = bmp.height / sizes[1];
+                else frameH = bmp.height;
+            }
+            if (frameH > 0) y += (1 - aY) * frameH;
+        }
+        return y;
+    };
+
+    Spriteset_Battle.prototype._updateBattlerDepthSort = function() {
+        if (!this._battleField) return;
+        this._battleField.sortableChildren = true;
+
+        var battlers = this.battlerSprites();
+        for (var i = 0; i < battlers.length; i++) {
+            var sp = battlers[i];
+            if (!sp || sp.parent !== this._battleField) continue;
+            sp.zIndex = Math.round(this._getSpriteVisualBottom(sp) * 10);
+        }
+
+        var kids = this._battleField.children;
+        if (kids && kids.length > 1) {
+            var needSort = false;
+            for (var k = 1; k < kids.length; k++) {
+                if ((kids[k].zIndex || 0) < (kids[k - 1].zIndex || 0)) { needSort = true; break; }
+            }
+            if (needSort) {
+                kids.sort(function(a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+            }
+        }
+
+        if (this._enemySprites) {
+            for (var j = 0; j < this._enemySprites.length; j++) {
+                var es = this._enemySprites[j];
+                if (es && es._weaknessWindow && es._weaknessWindow.parent === this._battleField) {
+                    es._weaknessWindow.zIndex = 1000000 + Math.round(es.y);
+                }
+            }
+        }
+    };
+
 })();

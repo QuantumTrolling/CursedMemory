@@ -111,9 +111,21 @@
         return (trans && trans[field]) || data[field];
     }
 
+    Game_Enemy.prototype.letterForDuplicate = function() {
+        var enemies = $gameTroop.members().filter(function(e) {
+            return e.enemyId() === this.enemyId();
+        }, this);
+        if (enemies.length <= 1) return '';
+        var indexAmong = enemies.indexOf(this);
+        return String.fromCharCode(65 + indexAmong);
+    };
+
     var _enemyName = Game_Enemy.prototype.name;
     Game_Enemy.prototype.name = function() {
-        return _srdTranslateField(this.enemy(), 'name') || _enemyName.call(this);
+        var base = _srdTranslateField(this.enemy(), 'name') || _enemyName.call(this);
+        if (!$gameParty.inBattle()) return base;
+        var letter = this.letterForDuplicate();
+        return letter ? base + ' ' + letter : base;
     };
 
     var _stateName = Game_Battler.prototype.stateText;
