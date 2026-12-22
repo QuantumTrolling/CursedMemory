@@ -421,10 +421,10 @@
             TranslationManager.getTranslatePromise(text).then(function(translatedText) {
                 if (this._pageIndex !== capturedPageIndex) return;
                 if (!this._itemData || this._itemData.id !== capturedItemId) return;
-                this.drawTextEx(translatedText, 0, y);
+                _wG_drawItemText_sgc.call(this, translatedText, y);
             }.bind(this));
         } else {
-            this.drawTextEx(text, 0, y);
+            _wG_drawItemText_sgc.call(this, text, y);
         }
     };
 

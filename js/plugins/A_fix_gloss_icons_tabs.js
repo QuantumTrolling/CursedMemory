@@ -690,7 +690,11 @@ Window_Glossary.prototype.convertGlossaryColumns = function (text) {
 	// Преобразуем обычные \col в ESC-коды до обработки колонок
 	text = text.replace(/\\col\[/gi, ESC + 'col[');
 
-    function verticalize(_m, n, body) {
+    function verticalize(_m, n, body, offset, source) {
+        // отступ, стоящий в строке перед \col[N]
+        var before = source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset);
+        var blockIndent = /^[ \t]*$/.test(before) ? before : '';
+
         var count = parseInt(n) || 0;
         if (count <= 1) return body;
 
@@ -705,7 +709,11 @@ Window_Glossary.prototype.convertGlossaryColumns = function (text) {
             var cells = lines[i].split('|');
             for (var c = 0; c < count; c++) {
                 var cell = (cells[c] !== undefined) ? cells[c].trim() : '';
-                columns[c].push(cell);
+                // отступ строки сохраняем для каждой колонки
+                var indent = lines[i].match(/^[ \t]*/)[0];
+                // первая ячейка первой колонки уже стоит после отступа блока
+                if (i === 0 && c > 0) indent = blockIndent;
+                columns[c].push(cell ? indent + cell : '');
             }
         }
 
@@ -744,5 +752,62 @@ var _Window_Glossary_drawItemText = Window_Glossary.prototype.drawItemText;
 Window_Glossary.prototype.drawItemText = function (text, y) {
     _Window_Glossary_drawItemText.call(this, this.convertGlossaryColumns(text), y);
 };
+
+// ============================================================
+// ЗАКРЕПЛЁННЫЕ СТРОКИ
+//   {FIX} текст      - строка прижата к низу области описания
+//   {FIX:15} текст  - строка всегда на 15-й строке от начала текста
+// Тег ставится в начале строки и действует только на эту строку.
+// ============================================================
+var SG_FIX_TAG = /\{FIX(?::(\d+))?\}[ \t]*/i;
+
+function splitFixedLines(text) {
+    var body = [], fixed = [];
+    String(text).split('\n').forEach(function (line) {
+        var m = line.match(SG_FIX_TAG);
+        if (!m) {
+            body.push(line);
+            return;
+        }
+        fixed.push({ text: line.replace(SG_FIX_TAG, '').replace(/\r$/, ''), row: m[1] ? Number(m[1]) : 0 });
+    });
+    var result = body.join('\n');
+    // пустые строки перед закреплённой строкой больше не нужны
+    if (fixed.length > 0) result = result.replace(/\s+$/, '');
+    return { body: result, fixed: fixed };
+}
+
+var _sgFix_drawItemText = Window_Glossary.prototype.drawItemText;
+Window_Glossary.prototype.drawItemText = function (text, y) {
+    if (!text || !SG_FIX_TAG.test(text)) {
+        _sgFix_drawItemText.call(this, text, y);
+        return;
+    }
+    var parts = splitFixedLines(text);
+    _sgFix_drawItemText.call(this, parts.body, y);
+
+    var lh = this.lineHeight();
+    var bottomCount = parts.fixed.filter(function (f) { return !f.row; }).length;
+    var bottomY = this.contentStartY() + this.contentAreaHeight() - bottomCount * lh;
+
+    parts.fixed.forEach(function (f) {
+        var lineY;
+        if (f.row) {
+            lineY = y + (f.row - 1) * lh;
+        } else {
+            lineY = bottomY;
+            bottomY += lh;
+        }
+        _sgFix_drawItemText.call(this, f.text, lineY);
+    }, this);
+};
+
+// закреплённые строки не участвуют в расчёте высоты основного текста
+var _sgFix_calcItemTextHeight = Window_Glossary.prototype.calcItemTextHeight;
+Window_Glossary.prototype.calcItemTextHeight = function (text) {
+    if (text && SG_FIX_TAG.test(text)) text = splitFixedLines(text).body;
+    return _sgFix_calcItemTextHeight.call(this, text);
+};
+
 
 })();
