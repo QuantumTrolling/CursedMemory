@@ -108,10 +108,12 @@
     // 4. Window_Base.drawTextEx — с сохранением состояния при вложенных вызовах
     //    + принудительное выравнивание влево для help-окон
     //=========================================================================
-    var _Window_Base_drawTextEx = Window_Base.prototype.drawTextEx;
+        var _Window_Base_drawTextEx = Window_Base.prototype.drawTextEx;
     Window_Base.prototype.drawTextEx = function(text, x, y) {
-        // Принудительное выравнивание влево для help-окон (MOG_SceneEquip и др.)
-        if (TEXT_ALIGN === 'left') {
+        // Принудительное выравнивание влево для help-окон — ТОЛЬКО вне боя.
+        // В бою help-окно центрируется YEP_BattleEngineCore, и x передаётся
+        // уже готовым — его трогать нельзя.
+        if (TEXT_ALIGN === 'left' && !isInBattle()) {
             var scene = SceneManager._scene;
             if (this instanceof Window_Help ||
                 (scene && scene._helpWindow === this)) {
@@ -120,8 +122,7 @@
         }
 
         if (this._inDrawTextEx) {
-            // Вложенный вызов (например, \N / \fb / \i из YEP/MOG):
-            // сохраняем внешнее состояние колонок и восстанавливаем после.
+            // ... (существующая логика сохранения/восстановления колонок без изменений)
             var saved = {
                 multiCol: this._multiCol,
                 colCount: this._colCount,
