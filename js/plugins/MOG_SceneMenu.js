@@ -7,7 +7,167 @@
 /*:
  * @plugindesc MOG SceneMenu (с поддержкой YEP_PartySystem и кнопкой закрытия)
  *
- * ... (остальные параметры плагина без изменений) ...
+ * @param Actor Hud X-Axis
+ * @default 0
+ *
+ * @param Actor Hud Y-Axis
+ * @default 0
+ *
+ * @param Char X-Axis
+ * @default 20
+ *
+ * @param Char Y-Axis
+ * @default 0
+ *
+ * @param HP Meter X-Axis
+ * @default 17
+ *
+ * @param HP Meter Y-Axis
+ * @default 93
+ *
+ * @param MP Meter X-Axis
+ * @default 17
+ *
+ * @param MP Meter Y-Axis
+ * @default 144
+ *
+ * @param HP Number X-Axis
+ * @default 100
+ *
+ * @param HP Number Y-Axis
+ * @default 73
+ *
+ * @param HPMax Number X-Axis
+ * @default 140
+ *
+ * @param HPMax Number Y-Axis
+ * @default 100
+ *
+ * @param MP Number X-Axis
+ * @default 100
+ *
+ * @param MP Number Y-Axis
+ * @default 124
+ *
+ * @param MPMax Number X-Axis
+ * @default 140
+ *
+ * @param MPMax Number Y-Axis
+ * @default 151
+ *
+ * @param LV Number X-Axis
+ * @default 95
+ *
+ * @param LV Number Y-Axis
+ * @default 33
+ *
+ * @param States X-Axis
+ * @default 111
+ *
+ * @param States Y-Axis
+ * @default 30
+ *
+ * @param Name X-Axis
+ * @default 20
+ *
+ * @param Name Y-Axis
+ * @default 0
+ *
+ * @param Name FontSize
+ * @default 20
+ *
+ * @param Commands X-Axis
+ * @default 180
+ *
+ * @param Commands Y-Axis
+ * @default 50
+ *
+ * @param Command Active X-Axis
+ * @default 40
+ *
+ * @param Command Active Y-Axis
+ * @default 148
+ *
+ * @param Com Name Visible
+ * @default true
+ *
+ * @param Com Name X-Axis
+ * @default 40
+ *
+ * @param Com Name Y-Axis
+ * @default 96
+ *
+ * @param Com Name FontSize
+ * @default 22
+ *
+ * @param Max Visible Faces
+ * @default 5
+ *
+ * @param Face Sel X-Axis
+ * @default 400
+ *
+ * @param Face Sel Y-Axis
+ * @default 128
+ *
+ * @param Gold X-Axis
+ * @default 260
+ *
+ * @param Gold Y-Axis
+ * @default 580
+ *
+ * @param Time X-Axis
+ * @default 565
+ *
+ * @param Time Y-Axis
+ * @default 60
+ *
+ * @param Time FontSize
+ * @default 24
+ *
+ * @param Location X-Axis
+ * @default 450
+ *
+ * @param Location Y-Axis
+ * @default 575
+ *
+ * @param Location FontSize
+ * @default 26
+ *
+ * @param Magic Circle Visible
+ * @default true
+ *
+ * @param Magic Circle X-Axis
+ * @default 700
+ *
+ * @param Magic Circle Y-Axis
+ * @default 140
+ *
+ * @param Magic Circle Rotation
+ * @default 0.001
+ *
+ * @param Equip Icons X-Axis
+ * @default 20
+ *
+ * @param Equip Icons Y-Axis
+ * @default 120
+ *
+ * @param Equip Icons Spacing
+ * @default 36
+ *
+ * @param Playtime Visible
+ * @default false
+ *
+ * @param Menu Label
+ * @default Menu
+ *
+ * @param Menu Label X-Axis
+ * @default 20
+ *
+ * @param Menu Label Y-Axis
+ * @default 20
+ *
+ * @param Menu Label FontSize
+ * @default 28
  *
  * @param Close Button Image
  * @text Файл кнопки закрытия
