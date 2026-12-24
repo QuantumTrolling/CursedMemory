@@ -1761,12 +1761,35 @@
         }
     };
 
-    // Отключаем синхронизацию иконок состояний MOG в окне выбора союзника.
-    // MOG_BattleHud переопределяет drawItem в Window_BattleActor, поэтому
-    // возвращаем стандартное поведение, вызывая Window_BattleStatus.drawItem.
-    if (typeof Window_BattleActor !== 'undefined') {
-        Window_BattleActor.prototype.drawItem = function(index) {
-            Window_BattleStatus.prototype.drawItem.call(this, index);
+    // Отключаем отображение иконок состояний в списке выбора цели
+    // (Window_BattleEnemy), оставляя только имя врага в его ячейке.
+    // Иконки состояний над спрайтами врагов (от YEP_BuffsStatesCore) сохраняются.
+    if (typeof Window_BattleEnemy !== 'undefined') {
+        Window_BattleEnemy.prototype.drawItem = function(index) {
+            var enemy = this._enemies && this._enemies[index];
+            if (!enemy) return;
+
+            var rect = this.itemRectForText(index);
+
+            // Псевдо-записи "ALL ENEMIES" / "ALL ALLIES" из YEP_X_SelectionControl
+            if (typeof enemy === 'string') {
+                var text = enemy;
+                if (typeof Yanfly !== 'undefined' && Yanfly.Param) {
+                    if (enemy === 'ALL ENEMIES' && Yanfly.Param.SelectAllFoes) {
+                        text = Yanfly.Param.SelectAllFoes;
+                    } else if (enemy === 'ALL ALLIES' && Yanfly.Param.SelectAllAllies) {
+                        text = Yanfly.Param.SelectAllAllies;
+                    }
+                }
+                this.drawText(text, rect.x, rect.y, rect.width, 'center');
+                return;
+            }
+
+            // Обычная запись — только имя, без иконок состояний,
+            // по центру своей ячейки (сохраняет сетку MOG W Enemy)
+            this.changePaintOpacity(enemy.isAlive());
+            this.drawText(enemy.name(), rect.x, rect.y, rect.width, 'center');
+            this.changePaintOpacity(true);
         };
     }
 
