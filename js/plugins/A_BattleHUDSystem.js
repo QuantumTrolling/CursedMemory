@@ -1761,4 +1761,13 @@
         }
     };
 
+    // Отключаем синхронизацию иконок состояний MOG в окне выбора союзника.
+    // MOG_BattleHud переопределяет drawItem в Window_BattleActor, поэтому
+    // возвращаем стандартное поведение, вызывая Window_BattleStatus.drawItem.
+    if (typeof Window_BattleActor !== 'undefined') {
+        Window_BattleActor.prototype.drawItem = function(index) {
+            Window_BattleStatus.prototype.drawItem.call(this, index);
+        };
+    }
+
 })();
