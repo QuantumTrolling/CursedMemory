@@ -2684,6 +2684,119 @@ Yanfly.Util.displayError = function(e, code, message) {
 };
 
 //=============================================================================
+// CTB: sticky order offset + tie/clamp fallback + bonus turn
+//=============================================================================
+
+// --- 1. Залипающий офсет с фиксом tie/self-clamp ---
+Yanfly.CTB.Game_Battler_ctbAlterTurnOrder_orig = Game_Battler.prototype.ctbAlterTurnOrder;
+Game_Battler.prototype.ctbAlterTurnOrder = function(value) {
+    if (value === 0) return;
+
+    var order = BattleManager.ctbTurnOrder();
+    var max   = order.length - 1;
+    var index = order.indexOf(this);
+    if (index < 0) index = 0;
+
+    var newIndex = index + value;
+    if (newIndex < 0)   newIndex = 0;
+    if (newIndex > max) newIndex = max;
+
+    var battler      = order[newIndex] || this;
+    var ticksTarget  = battler.ctbTicksToReady();
+    var ticksCurrent = this.ctbTicksToReady();
+    var sign  = value > 0 ? 1 : -1;
+    var minor = (typeof this.minorCTBOffset === 'function')
+        ? Math.abs(this.minorCTBOffset()) : 0;
+    var ticksChange = ticksTarget - ticksCurrent + sign * minor;
+
+    // ФИКС: tie с целевым баттлером или clamp в себя → ticksChange ≈ 0.
+    // Принудительно даём meaningful offset "value слотов в тик-пространстве".
+    var tieOrClamp = (sign > 0 && ticksChange <= 0.0001) ||
+                     (sign < 0 && ticksChange >= -0.0001);
+    if (tieOrClamp) {
+        var n    = Math.max(1, BattleManager.allBattleMembers().length);
+        var goal = BattleManager.ctbTarget();
+        var rate = Math.max(1, this.ctbSpeedTick());
+        var unit = (goal / rate) / n;     // один "слот" в тик-пространстве
+        ticksChange = value * unit;
+    }
+
+    if (this._ctbOrderOffsetTicks === undefined) this._ctbOrderOffsetTicks = 0;
+    this._ctbOrderOffsetTicks += ticksChange;
+    this._ctbTicksToReady = undefined;
+};
+
+// --- 2. ctbTicksToReady: base + offset (base кэш оригинальный) ---
+Yanfly.CTB.Game_Battler_ctbTicksToReady = Game_Battler.prototype.ctbTicksToReady;
+Game_Battler.prototype.ctbTicksToReady = function() {
+    if (this._ctbTicksToReady !== undefined) return this._ctbTicksToReady;
+    var base = Yanfly.CTB.Game_Battler_ctbTicksToReady.call(this);
+    var offset = this._ctbOrderOffsetTicks || 0;
+    if (offset) {
+        this._ctbTicksToReady = base + offset;
+        return this._ctbTicksToReady;
+    }
+    return base;
+};
+
+// --- 3. Сброс офсета ---
+Yanfly.CTB.Game_Battler_resetAllCTB = Game_Battler.prototype.resetAllCTB;
+Game_Battler.prototype.resetAllCTB = function() {
+    Yanfly.CTB.Game_Battler_resetAllCTB.call(this);
+    this._ctbOrderOffsetTicks = undefined;
+};
+
+Yanfly.CTB.Game_Battler_endTurnAllCTB = Game_Battler.prototype.endTurnAllCTB;
+Game_Battler.prototype.endTurnAllCTB = function() {
+    Yanfly.CTB.Game_Battler_endTurnAllCTB.call(this);
+    this._ctbOrderOffsetTicks = undefined;
+};
+
+// --- 4. Приоритетный выбор бонус-актёра ---
+Yanfly.CTB.BattleManager_getReadyCTBBattler = BattleManager.getReadyCTBBattler;
+BattleManager.getReadyCTBBattler = function() {
+    var bonus = this._ctbBonusActor;
+    if (bonus && bonus.isAlive && bonus.isAlive() &&
+        typeof bonus.ctbRate === 'function' && bonus.ctbRate() >= 1 &&
+        typeof bonus.isCTBCharging === 'function' && !bonus.isCTBCharging()) {
+        this._ctbBonusActor = null;
+        this._subject = bonus;
+        if (typeof bonus.makeActions === 'function') bonus.makeActions();
+        if (typeof bonus.setupCTBCharge === 'function') bonus.setupCTBCharge();
+        return bonus;
+    }
+    return Yanfly.CTB.BattleManager_getReadyCTBBattler.call(this);
+};
+
+// --- 5. Потребление флага бонус-хода в endAction ---
+Yanfly.CTB.BattleManager_endAction = BattleManager.endAction;
+BattleManager.endAction = function() {
+    var bonusSubject = this._subject;
+    Yanfly.CTB.BattleManager_endAction.call(this);
+    if (bonusSubject && bonusSubject._ctbBonusTurnPending) {
+        bonusSubject._ctbBonusTurnPending = false;
+        if (bonusSubject.isAlive() &&
+            this.isCTB() &&
+            typeof bonusSubject.setCTBSpeed === 'function' &&
+            typeof this.ctbTarget === 'function') {
+            try {
+                bonusSubject.setCTBSpeed(this.ctbTarget() + 0.000001);
+                bonusSubject._ctbTicksToReady = undefined;
+                bonusSubject._ctbOrderOffsetTicks = undefined;
+                this._ctbBonusActor = bonusSubject;
+            } catch (e) {}
+        }
+    }
+};
+
+// --- 6. Сброс бонус-приоритета между боями ---
+Yanfly.CTB.BattleManager_setup = BattleManager.setup;
+BattleManager.setup = function(troopId, canEscape, canLose) {
+    this._ctbBonusActor = null;
+    Yanfly.CTB.BattleManager_setup.call(this, troopId, canEscape, canLose);
+};
+
+//=============================================================================
 // End of File
 //=============================================================================
 } else { // Yanfly.BEC.version
