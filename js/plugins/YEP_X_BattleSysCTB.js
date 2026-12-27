@@ -1562,7 +1562,7 @@ Game_Action.prototype.applyItemCTBOrderEvalEffect = function(target) {
 
 Game_Action.prototype.rebalanceCTBSpeed = function(target) {
     var speed = this.subject().ctbSpeed();
-    var offset = 00000000001;
+    var offset = 1e-11;   // было 00000000001 (=1!)
     speed = Math.max(speed + offset, target.ctbSpeed() + target.ctbCharge());
     this.subject().setCTBSpeed(speed);
 };
@@ -1750,11 +1750,17 @@ Game_Battler.prototype.ctbChargeRate = function() {
 };
 
 Game_Battler.prototype.setCTBSpeed = function(value) {
-    this._ctbSpeed = value;
+    if (this._ctbSpeed !== value) {
+        this._ctbSpeed = value;
+        this._ctbTicksToReady = undefined;   // кэш всегда пересоберётся
+    }
 };
 
 Game_Battler.prototype.setCTBCharge = function(value) {
-    if (this.isCTBCharging()) this._ctbCharge = value;
+    if (this.isCTBCharging()) {
+        this._ctbCharge = value;
+        this._ctbTicksToReady = undefined;
+    }
 };
 
 Game_Battler.prototype.setupCTBCharge = function() {
@@ -1982,19 +1988,38 @@ Game_Battler.prototype.ctbTurnOrder = function() {
 };
 
 Game_Battler.prototype.ctbAlterTurnOrder = function(value) {
-    var sign = (value > 0) ? 1 : -1;
-    var max = BattleManager.ctbTurnOrder().length - 1;
-    var index = this.ctbTurnOrder();
-    index += value;
-    index = index.clamp(0, max);
-    var battler = BattleManager.ctbTurnOrder()[index];
-    if (!battler) battler = this;
-    var ticksTarget = battler.ctbTicksToReady();
+    if (value === 0) return;
+
+    var order = BattleManager.ctbTurnOrder();
+    var max   = order.length - 1;
+    var index = order.indexOf(this);
+    if (index < 0) index = 0;
+
+    var newIndex = index + value;
+    if (newIndex < 0)   newIndex = 0;
+    if (newIndex > max) newIndex = max;
+
+    var battler      = order[newIndex] || this;
+    var ticksTarget  = battler.ctbTicksToReady();
     var ticksCurrent = this.ctbTicksToReady();
-    var ticksChange = ticksTarget - ticksCurrent;
-    ticksChange += sign * Math.abs(this.minorCTBOffset());
-    this._ctbSpeed -= this.ctbSpeedTick() * ticksChange;
-    this._ctbTicksToReady = undefined;
+    var sign  = value > 0 ? 1 : -1;
+    var minor = Math.abs(this.minorCTBOffset());
+    var ticksChange = ticksTarget - ticksCurrent + sign * minor;
+
+    // Fallback: если получилось ~0, даём «value слотов»
+    var tieOrClamp = (sign > 0 && ticksChange <= 0.0001) ||
+                     (sign < 0 && ticksChange >= -0.0001);
+    if (tieOrClamp) {
+        var n    = Math.max(1, BattleManager.allBattleMembers().length);
+        var goal = BattleManager.ctbTarget();
+        var rate = Math.max(1, this.ctbSpeedTick());
+        var unit = (goal / rate) / n;
+        ticksChange = value * unit;
+    }
+
+  this._ctbSpeed -= this.ctbSpeedTick() * ticksChange;
+  this._ctbTicksToReady = undefined;
+  if (battler && battler !== this) battler._ctbTicksToReady = undefined;
 };
 
 //=============================================================================
@@ -2810,5 +2835,225 @@ console.log(text);
 require('nw.gui').Window.get().showDevTools();
 
 } // Yanfly.BEC.version
+
+//=============================================================================
+// CTB Diagnostics — раскомментировать, если добавили в конец YEP_X_BattleSysCTB.js
+//=============================================================================
+(function() {
+    if (!Imported.YEP_X_BattleSysCTB) {
+        console.warn('[CTB-DIAG] CTB plugin not loaded, diagnostics disabled.');
+        return;
+    }
+
+    // === Управление ===
+    window.CTB_DIAG = {
+        enabled: false,
+        logTicks: false,   // true — логировать ВСЕ тики (очень шумно)
+    };
+
+    function log() {
+        if (!CTB_DIAG.enabled) return;
+        var args = Array.prototype.slice.call(arguments);
+        args.unshift('[CTB-DIAG]');
+        console.log.apply(console, args);
+    }
+
+    function bn(b) {
+        if (!b) return 'null';
+        if (b._name) return b._name;
+        if (b.isActor && b.isActor()) return 'Actor' + (b._actorId || '');
+        if (b.isEnemy && b.isEnemy()) return 'Enemy' + (b._enemyId || '');
+        return '???';
+    }
+
+    function num(n) {
+        if (n === undefined || n === null) return '?';
+        return Math.round(n * 100) / 100;
+    }
+
+    function snap(b) {
+        if (!b) return 'null';
+        var tick;
+        try { tick = b.ctbTicksToReady ? num(b.ctbTicksToReady()) : '?'; } catch (e) { tick = 'ERR'; }
+        return bn(b) +
+            ' spd=' + num(b._ctbSpeed) +
+            ' chg=' + num(b._ctbCharge) +
+            ' chgMod=' + (b._ctbChargeMod || 0) +
+            ' charging=' + (b._ctbCharging ? 1 : 0) +
+            ' tv=' + (b._ctbTickValue === undefined ? 'U' : num(b._ctbTickValue)) +
+            ' tick=' + tick +
+            ' cache=' + (b._ctbTicksToReady === undefined ? 'U' : num(b._ctbTicksToReady));
+    }
+
+    function snapOrder() {
+        try {
+            var order = BattleManager.ctbTurnOrder();
+            return order.map(function(b, i) { return i + ':' + bn(b); }).join(' > ');
+        } catch (e) {
+            return 'ERR(' + e.message + ')';
+        }
+    }
+
+    function stateAll() {
+        var members = BattleManager.allBattleMembers();
+        var lines = [];
+        for (var i = 0; i < members.length; i++) lines.push('    ' + snap(members[i]));
+        return '\n' + lines.join('\n');
+    }
+
+    // --- 1. ctbAlterTurnOrder (то, что мы вызываем) ---
+    var _alter = Game_Battler.prototype.ctbAlterTurnOrder;
+    Game_Battler.prototype.ctbAlterTurnOrder = function(value) {
+        log('### ctbAlterTurnOrder(' + bn(this) + ', ' + value + ')');
+        log('  ORDER BEFORE: ' + snapOrder());
+        log('  STATE BEFORE: ' + stateAll());
+        var r = _alter.call(this, value);
+        log('  ORDER AFTER:  ' + snapOrder());
+        log('  STATE AFTER:  ' + stateAll());
+        return r;
+    };
+
+    // --- 2. setCTBSpeed (все изменения скорости) ---
+    var _setSpd = Game_Battler.prototype.setCTBSpeed;
+    Game_Battler.prototype.setCTBSpeed = function(value) {
+        var before = this._ctbSpeed;
+        _setSpd.call(this, value);
+        if (!CTB_DIAG.enabled) return;
+        if (CTB_DIAG.logTicks) {
+            log('  setCTBSpeed(' + bn(this) + '): ' + num(before) + ' -> ' + num(value));
+            return;
+        }
+        // Вне тик-лупа ИЛИ большое изменение — логируем
+        var phase = BattleManager._phase;
+        var delta = (value || 0) - (before || 0);
+        if (phase !== 'ctb' || Math.abs(delta) > 500) {
+            log('  setCTBSpeed(' + bn(this) + '): ' + num(before) + ' -> ' + num(value) +
+                ' | delta=' + num(delta) + ' phase=' + phase);
+        }
+    };
+
+    // --- 3. setCTBCharge ---
+    var _setChg = Game_Battler.prototype.setCTBCharge;
+    Game_Battler.prototype.setCTBCharge = function(value) {
+        var before = this._ctbCharge;
+        _setChg.call(this, value);
+        if (!CTB_DIAG.enabled) return;
+        var delta = (value || 0) - (before || 0);
+        if (Math.abs(delta) > 100) {
+            log('  setCTBCharge(' + bn(this) + '): ' + num(before) + ' -> ' + num(value));
+        }
+    };
+
+    // --- 4. refresh (изменение AGI/состояний) ---
+    var _refresh = Game_BattlerBase.prototype.refresh;
+    Game_BattlerBase.prototype.refresh = function() {
+        var inBattle = $gameParty.inBattle();
+        var isCTB = BattleManager.isCTB && BattleManager.isCTB();
+        if (CTB_DIAG.enabled && inBattle && isCTB) {
+            log('*** refresh(' + bn(this) + ') BEFORE: ' + snap(this));
+        }
+        _refresh.call(this);
+        if (CTB_DIAG.enabled && inBattle && isCTB) {
+            log('    refresh AFTER: ' + snap(this));
+        }
+    };
+
+    // --- 5. applyItemCTBEffect (всё, что скилл делает с целью) ---
+    var _apply = Game_Action.prototype.applyItemCTBEffect;
+    Game_Action.prototype.applyItemCTBEffect = function(target) {
+        var sub = this.subject();
+        var item = this.item();
+        var itemName = item ? (item.name || ('ID' + item.id)) : 'null';
+        log('>>> applyItemCTBEffect: ' + bn(sub) + ' -> ' + bn(target) + ' [' + itemName + ']');
+        log('    subj before: ' + snap(sub));
+        log('    tgt  before: ' + snap(target));
+        var r = _apply.call(this, target);
+        log('    subj after:  ' + snap(sub));
+        log('    tgt  after:  ' + snap(target));
+        return r;
+    };
+
+    // --- 6. rebalanceCTBSpeed (тот самый offset=1) ---
+    var _rebal = Game_Action.prototype.rebalanceCTBSpeed;
+    Game_Action.prototype.rebalanceCTBSpeed = function(target) {
+        log('  rebalanceCTBSpeed: subj=' + bn(this.subject()) +
+            ' subSpd=' + num(this.subject().ctbSpeed()) +
+            ' tgt=' + bn(target) +
+            ' tgtSpd=' + num(target.ctbSpeed()) +
+            ' tgtChg=' + num(target.ctbCharge()));
+        return _rebal.call(this, target);
+    };
+
+    // --- 7. startCTBAction / endCTBAction (границы хода) ---
+    var _startAct = BattleManager.startCTBAction;
+    BattleManager.startCTBAction = function(battler) {
+        log('======= startCTBAction: ' + bn(battler));
+        log('  ORDER: ' + snapOrder());
+        log('  STATE: ' + stateAll());
+        return _startAct.call(this, battler);
+    };
+
+    var _endAct = BattleManager.endCTBAction;
+    BattleManager.endCTBAction = function() {
+        log('======= endCTBAction (subject=' + bn(this._subject) + ')');
+        log('  ORDER before: ' + snapOrder());
+        var r = _endAct.call(this);
+        log('  ORDER after:  ' + snapOrder());
+        log('  STATE after:  ' + stateAll());
+        return r;
+    };
+
+    // --- 8. setCTBPhase (сброс кэшей) ---
+    var _setPhase = BattleManager.setCTBPhase;
+    BattleManager.setCTBPhase = function() {
+        var r = _setPhase.call(this);
+        if (CTB_DIAG.enabled) log('  setCTBPhase (caches cleared) => ' + snapOrder());
+        return r;
+    };
+
+    // --- 9. getReadyCTBBattler (кого выбрали) ---
+    var _getReady = BattleManager.getReadyCTBBattler;
+    BattleManager.getReadyCTBBattler = function() {
+        var r = _getReady.call(this);
+        if (r && CTB_DIAG.enabled) log('  getReadyCTBBattler => ' + bn(r) + ' | ' + snapOrder());
+        return r;
+    };
+
+    // --- 10. Пересчёт кэша тиков (когда recompute реально происходит) ---
+    var _ttr = Game_Battler.prototype.ctbTicksToReady;
+    Game_Battler.prototype.ctbTicksToReady = function() {
+        var wasCached = this._ctbTicksToReady !== undefined;
+        var r = _ttr.call(this);
+        if (!wasCached && CTB_DIAG.enabled) {
+            log('    [recompute] ' + bn(this) + ' tick=' + num(r) +
+                ' spd=' + num(this._ctbSpeed) + ' tv=' + num(this._ctbTickValue) +
+                ' rate=' + num(this.ctbSpeedTick ? this.ctbSpeedTick() : '?'));
+        }
+        return r;
+    };
+
+    // --- 11. endTurnAllCTB ---
+    var _endTurn = Game_Battler.prototype.endTurnAllCTB;
+    Game_Battler.prototype.endTurnAllCTB = function() {
+        if (CTB_DIAG.enabled) log('  endTurnAllCTB: ' + bn(this) + ' before: ' + snap(this));
+        var r = _endTurn.call(this);
+        if (CTB_DIAG.enabled) log('  endTurnAllCTB after:  ' + snap(this));
+        return r;
+    };
+
+    // --- Помощники ---
+    window.CTB_DIAG.dump  = function() {
+        console.log('[CTB-DIAG] ======= DUMP =======');
+        console.log('Phase:', BattleManager._phase);
+        console.log('Order:', snapOrder());
+        console.log('State:', stateAll());
+    };
+    window.CTB_DIAG.off   = function() { CTB_DIAG.enabled = false; console.log('[CTB-DIAG] off'); };
+    window.CTB_DIAG.on    = function() { CTB_DIAG.enabled = true;  console.log('[CTB-DIAG] on'); };
+    window.CTB_DIAG.ticks = function(b) { CTB_DIAG.logTicks = !!b; console.log('[CTB-DIAG] logTicks:', CTB_DIAG.logTicks); };
+
+    console.log('[CTB-DIAG] installed. Commands: CTB_DIAG.dump(), .off(), .on(), .ticks(true)');
+})();
+
 }; // YEP_BattleEngineCore
 
