@@ -2172,38 +2172,6 @@ Window_Base.prototype.drawBuffRate = function(actor, paramId, wx, wy) {
 };
 
 //=============================================================================
-// Window_Help
-//=============================================================================
-
-if (Imported.YEP_BattleEngineCore) {
-
-Yanfly.BSC.Window_Help_drawBattler = Window_Help.prototype.drawBattler;
-Window_Help.prototype.drawBattler = function(battler) {
-    this.resetFontSettings();
-    var length = battler.allIcons().length;
-    if (length <= 0) {
-      Yanfly.BSC.Window_Help_drawBattler.call(this, battler);
-    } else {
-      this.drawBattlerWithIcons(battler);
-    }
-};
-
-Window_Help.prototype.drawBattlerWithIcons = function(battler) {
-    var icons = battler.allIcons();
-    var text = battler.name();
-    var wx = 0;
-    var wy = 0;
-    this.drawText(text, wx, wy, this.contents.width, 'center');
-    wy += this.lineHeight();
-    var ww = icons.length * Window_Base._iconWidth;
-    ww = Math.min(ww, this.contents.width);
-    wx = (this.contents.width - ww) / 2;
-    this.drawActorIcons(battler, wx, wy, ww);
-};
-
-}; // Imported.YEP_BattleEngineCore
-
-//=============================================================================
 // Utilities
 //=============================================================================
 
